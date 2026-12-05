@@ -562,13 +562,19 @@ export const DEFAULT_KEYMAP: Keymap = defaultKeymap();
  * the preview; «versesItems» — ↑ ↓ step the verses, ← → the running order's items. A scheme only writes
  * the bindings of these actions, each stays editable; `arrowScheme` reads which one they match.
  */
-export type ArrowScheme = 'same' | 'screenPreview' | 'versesItems';
+export type ArrowScheme = 'same' | 'screenPreview' | 'previewScreen' | 'versesItems';
 export const ARROW_SCHEMES: { id: ArrowScheme; label: string; hint: string }[] = [
   { id: 'same', label: N_('Усі — далі / назад'), hint: N_('Усі чотири стрілки крокують показом') },
   {
     id: 'screenPreview',
     label: N_('← → екран, ↑ ↓ прев’ю'),
     hint: N_('↑ ↓ ведуть лише прев’ю, екран чекає «На екран»'),
+  },
+  {
+    // F1205-08 (the users, 2026-12-05): the other way round
+    id: 'previewScreen',
+    label: N_('↑ ↓ екран, ← → прев’ю'),
+    hint: N_('← → ведуть лише прев’ю, екран чекає «На екран»'),
   },
   {
     id: 'versesItems',
@@ -595,6 +601,14 @@ function schemeKeys(scheme: ArrowScheme, mac: boolean): Partial<Keymap> {
       advancePrev: 'left,pageup',
       previewNext: `down,${d.previewNext}`,
       previewPrev: `up,${d.previewPrev}`,
+    };
+  if (scheme === 'previewScreen')
+    return {
+      ...base,
+      advanceNext: 'down,pagedown',
+      advancePrev: 'up,pageup',
+      previewNext: `right,${d.previewNext}`,
+      previewPrev: `left,${d.previewPrev}`,
     };
   if (scheme === 'versesItems')
     return {
