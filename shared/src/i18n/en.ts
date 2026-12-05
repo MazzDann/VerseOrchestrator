@@ -2361,6 +2361,14 @@ export const EN: Record<string, string> = {
     'The running order’s previous item — to the screen',
   'Усі — далі / назад': 'All — next / back',
   'Усі чотири стрілки крокують показом': 'All four arrows step the show',
+  '↑ ↓ екран, ← → прев’ю': '↑ ↓ the screen, ← → the preview',
+  Показати: 'Show',
+  'У показі: {song}': 'In the running order: {song}',
+  'Не вдалося прочитати': 'Could not be read',
+  'У цьому перекладі цього місця немає': 'This translation hasn’t this place',
+  '…і ще {n}': '…and {n} more',
+  '← → ведуть лише прев’ю, екран чекає «На екран»':
+    '← → move the preview only, the screen waits for “To screen”',
   '← → екран, ↑ ↓ прев’ю': '← → screen, ↑ ↓ preview',
   '↑ ↓ ведуть лише прев’ю, екран чекає «На екран»':
     '↑ ↓ move only the preview, the screen waits for “To screen”',

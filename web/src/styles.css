@@ -181,9 +181,11 @@
 .vo-verse-item:hover {
   background: var(--mantine-color-default-hover);
 }
+/* the chosen verses stand out at a glance (F1205-05: «якось колором виділити який із віршів обраний»): a
+   stronger tint and a wider bar than a hover or a dragged row */
 .vo-verse-item[data-selected='true'] {
-  background: var(--mantine-color-brand-light);
-  box-shadow: inset 2px 0 0 var(--mantine-color-brand-filled);
+  background: color-mix(in srgb, var(--mantine-color-brand-filled) 22%, transparent);
+  box-shadow: inset 4px 0 0 var(--mantine-color-brand-filled);
 }
 /* the rows a mouse drag goes over (1.19.0-beta.2): picked on release */
 .vo-verse-item[data-dragged='true'] {
@@ -209,7 +211,9 @@ html[data-scrolling] .vo-list-item:hover:not([data-selected='true']) {
   padding-top: 3px;
 }
 .vo-verse-item[data-selected='true'] .vo-verse-num {
-  color: var(--mantine-color-brand-light-color);
+  /* on the stronger tint the text's own colour reads best in both themes */
+  color: var(--mantine-color-text);
+  font-weight: 700;
 }
 /* A song's chorus rows (1.3.0): the label reads as text, not as a dimmed number, so the
    choruses stand out in the list without a colour of their own. */

@@ -331,6 +331,7 @@ export function VerseList({
                     selected={selectedVerses.includes(v.verse)}
                     bookName={bookName}
                     onOpen={openXref}
+                    translationId={primaryId}
                   />
                 </span>
               </div>

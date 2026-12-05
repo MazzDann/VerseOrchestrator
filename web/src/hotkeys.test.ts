@@ -287,6 +287,7 @@ describe('macOS (⌘ chords next to the F-keys)', () => {
 
 describe('arrows (1.8.12-beta.6, F1005-06)', () => {
   const right = evt('ArrowRight', 'ArrowRight');
+  const left = evt('ArrowLeft', 'ArrowLeft');
   const down = evt('ArrowDown', 'ArrowDown');
   const up = evt('ArrowUp', 'ArrowUp');
   const shiftPgDn = evt('PageDown', 'PageDown', { shiftKey: true });
@@ -294,7 +295,7 @@ describe('arrows (1.8.12-beta.6, F1005-06)', () => {
     it(`the defaults are «same», every scheme round-trips, none clashes (${mac ? 'Mac' : 'elsewhere'})`, () => {
       const d = defaultKeymap(mac);
       expect(arrowScheme(d, mac)).toBe('same');
-      for (const s of ['same', 'screenPreview', 'versesItems'] as const) {
+      for (const s of ['same', 'screenPreview', 'previewScreen', 'versesItems'] as const) {
         const k = withArrowScheme(d, s, mac);
         expect(arrowScheme(k, mac)).toBe(s);
         for (const id of ['advanceNext', 'previewNext', 'playlistNext'] as const)
@@ -311,6 +312,13 @@ describe('arrows (1.8.12-beta.6, F1005-06)', () => {
     expect(matchesCombo(down, k.advanceNext)).toBe(false);
     expect(matchesCombo(down, k.previewNext)).toBe(true);
     expect(matchesCombo(up, k.previewPrev)).toBe(true);
+  });
+  it('«previewScreen» (F1205-08): ↓ steps the screen, → only the preview', () => {
+    const k = withArrowScheme(DEFAULT_KEYMAP, 'previewScreen');
+    expect(matchesCombo(down, k.advanceNext)).toBe(true);
+    expect(matchesCombo(right, k.advanceNext)).toBe(false);
+    expect(matchesCombo(right, k.previewNext)).toBe(true);
+    expect(matchesCombo(left, k.previewPrev)).toBe(true);
   });
   it('«versesItems»: ↓ steps the verses, → the running order', () => {
     const k = withArrowScheme(DEFAULT_KEYMAP, 'versesItems');

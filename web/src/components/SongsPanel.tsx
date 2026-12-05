@@ -16,6 +16,7 @@ import {
   Tooltip,
   Button,
   UnstyledButton,
+  Menu,
 } from '@mantine/core';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useDebouncedValue } from '@mantine/hooks';
@@ -23,6 +24,8 @@ import { notifications } from '@mantine/notifications';
 import {
   IconMusic,
   IconPlaylistAdd,
+  IconPlayerPlay,
+  IconFolderOpen,
   IconFileImport,
   IconRepeat,
   IconStack2,
@@ -51,6 +54,7 @@ import { formatCombo, matchesCombo, stepDirection } from '../hotkeys';
 import { inOverlay, isFormField, isResizeKey, isTextEntry } from '../lib/keyScroll';
 import { noticeOnce } from '../lib/noticeOnce';
 import { useSettings } from '../settingsStore';
+import { songLabel } from '../lib/songLink';
 import { SONG_KEYS } from '../lib/songKeys';
 import { useDrop } from '../lib/drop';
 import { byMeaning } from '../lib/quickRef';
@@ -161,6 +165,20 @@ export function SongsPanel({
   const [topicsFor, setTopicsFor] = useState<number | null>(null);
   /** «Теми набору» open for this bundle (1.25.0-beta.2), instead of the bundles' list */
   const [topicsOf, setTopicsOf] = useState<{ id: string; name: string } | null>(null);
+  /** a row's own menu (F1205-15): where it opens, and for which song */
+  const [rowMenu, setRowMenu] = useState<{
+    x: number;
+    y: number;
+    s: SongRow;
+    row: HTMLElement;
+  } | null>(null);
+  // a scroll would leave it pinned where the row was
+  useEffect(() => {
+    if (!rowMenu) return;
+    const close = () => setRowMenu(null);
+    window.addEventListener('scroll', close, true);
+    return () => window.removeEventListener('scroll', close, true);
+  }, [rowMenu]);
   /** the import view (0.10.1) instead of the search */
   const [importing, setImporting] = useState(false);
   /** presentations dropped anywhere on the window (1.17.1): the import opens with them */
@@ -476,6 +494,10 @@ export function SongsPanel({
   };
 
   /** One song of the list: its number and title first, its bundle quiet at the end (1.25.0-beta.3) */
+  /**
+   * A row's own menu (1.27.0-beta.2, F1205-15: «функціоналу правої кнопки… щоб не відкривати а зразу в список на
+   * потім»): the right button, or the menu key / Shift+F10 on a row.
+   */
   const row = (s: SongRow) => (
     <Box
       key={s.id}
@@ -483,11 +505,23 @@ export function SongsPanel({
       role="button"
       tabIndex={0}
       data-selected={s.id === songId ? 'true' : undefined}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        setRowMenu({ x: e.clientX, y: e.clientY, s, row: e.currentTarget });
+      }}
       onClick={() => {
         openOnly(s.id);
         setHint(s.stanza !== undefined ? { songId: s.id, stanza: s.stanza } : null);
       }}
       onKeyDown={(e) => {
+        // the menu key or Shift+F10: the row's menu, by the row (a Mac: Ctrl+click)
+        if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) {
+          e.preventDefault();
+          e.stopPropagation();
+          const r = e.currentTarget.getBoundingClientRect();
+          setRowMenu({ x: r.left + 24, y: r.bottom, s, row: e.currentTarget });
+          return;
+        }
         // Enter: open it and show its first stanza (F1017-01); Space: only open it
         if (e.key === 'Enter') {
           e.preventDefault();
@@ -528,6 +562,57 @@ export function SongsPanel({
         </Text>
       )}
     </Box>
+  );
+
+  const menu = rowMenu && (
+    <Menu
+      opened
+      onChange={(o) => {
+        if (o) return;
+        // the keyboard back on the row: ↑ ↓ and Enter go on from there
+        const back = rowMenu.row;
+        setRowMenu(null);
+        if (back.isConnected) back.focus();
+      }}
+      position="bottom-start"
+      withinPortal
+      shadow="md"
+    >
+      <Menu.Target>
+        <div style={{ position: 'fixed', left: rowMenu.x, top: rowMenu.y, width: 1, height: 1 }} />
+      </Menu.Target>
+      <Menu.Dropdown>
+        <Menu.Label>{songLabel(rowMenu.s)}</Menu.Label>
+        {onAddToPlaylist && (
+          <Menu.Item
+            leftSection={<IconPlaylistAdd size={16} />}
+            onClick={() => {
+              const s = rowMenu.s;
+              onAddToPlaylist({ songId: s.id, label: songLabel(s), bundle: s.bundle, faithful });
+              notifications.show({
+                message: tr('У показі: {song}', { song: songLabel(s) }),
+                color: 'gray',
+                autoClose: 1500,
+              });
+            }}
+          >
+            {tr('Додати у показ')}
+          </Menu.Item>
+        )}
+        <Menu.Item
+          leftSection={<IconPlayerPlay size={16} />}
+          onClick={() => openAndShow(rowMenu.s.id)}
+        >
+          {tr('Показати')}
+        </Menu.Item>
+        <Menu.Item
+          leftSection={<IconFolderOpen size={16} />}
+          onClick={() => openOnly(rowMenu.s.id)}
+        >
+          {tr('Відкрити')}
+        </Menu.Item>
+      </Menu.Dropdown>
+    </Menu>
   );
 
   const ofBundle = (b: { name: string; count: number }): GroupOf => ({
@@ -771,6 +856,7 @@ export function SongsPanel({
   return (
     <>
       {listSlot && createPortal(list, listSlot)}
+      {menu}
       <div className="vo-workspace">
         {importing ? (
           <SongImport
