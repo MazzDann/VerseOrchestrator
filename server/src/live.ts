@@ -232,6 +232,11 @@ export function notifyUiStateRestored(cleared = false): void {
     send(c, { type: 'ui-state', ...(cleared ? { cleared } : {}) });
 }
 
+/** The library or the song bundles were replaced by hand (1.27.0-beta.1, dataWatch.ts): every window reads anew. */
+export function notifyLibraryChanged(): void {
+  for (const c of sockets('control')) send(c, { type: 'library' });
+}
+
 /** «Пересканувати модулі» moved on (1.12.4, rebuildJob.ts): every control window shows how far. */
 export function notifyRebuild(job: object): void {
   for (const c of sockets('control')) send(c, { type: 'rebuild', job });

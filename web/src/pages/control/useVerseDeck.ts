@@ -21,6 +21,7 @@ import { useStore } from '../../store';
 import { numbersOn } from './slideText';
 import { alignedLine } from '../../lib/passageLines';
 import { useAlignedVerses } from '../../lib/useAlignedVerses';
+import { followRenumbering } from '../../lib/translationIds';
 
 const EMPTY_ARRAY: never[] = [];
 
@@ -91,6 +92,8 @@ export function useVerseDeck({
   const awaitingServer = useServer((s) => s.lost && s.available === null);
   useEffect(() => {
     if (awaitingServer || !translationsQuery.isSuccess || translations.length === 0) return;
+    // a library numbered anew (F1205-09): the ids follow their translations first
+    if (followRenumbering(translations)) return;
     const known = selectedIds.filter((id) => translations.some((t) => t.id === id));
     if (known.length !== selectedIds.length) useStore.getState().setTranslations(known);
   }, [awaitingServer, translationsQuery.isSuccess, translations, selectedIds]);

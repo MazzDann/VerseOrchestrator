@@ -332,6 +332,16 @@ export function sanitizeBroadcast(raw: unknown): BroadcastLook {
   };
 }
 
+/** id → short name, both strings (lib/translationIds.ts) */
+function sanitizeNameMap(raw: unknown): Record<string, string> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  return Object.fromEntries(
+    Object.entries(raw as Record<string, unknown>).filter(
+      (e): e is [string, string] => /^\d+$/.test(e[0]) && typeof e[1] === 'string' && e[1] !== '',
+    ),
+  );
+}
+
 /** Names kept in the settings (the archive): non-empty strings, each once. */
 export function sanitizeNames(raw: unknown): string[] {
   if (!Array.isArray(raw)) return [];
@@ -509,6 +519,11 @@ interface SettingsState {
   slideTemplate: SlideTemplate | null;
   history: RefItem[];
   bookmarks: RefItem[];
+  /**
+   * The short name of each translation id the control window last saw (1.27.0-beta.1, F1205-09): a library
+   * built anew renumbers them, and what points at an old id follows its translation (lib/translationIds.ts).
+   */
+  translationNames: Record<string, string>;
   /** Recently projected free-text slides (newest first) — «Історія», by day since 1.22.0-beta.3. */
   recentTexts: TextItem[];
   /** «Збережені» own texts (1.22.0-beta.3, F1107-18), newest first. */
@@ -924,6 +939,7 @@ export const useSettings = create<SettingsState>()(
       slideTemplate: null,
       history: [],
       bookmarks: [],
+      translationNames: {},
       archivedTranslations: [],
       archivedBundles: [],
       setArchived: (kind, names, archived) =>
@@ -1184,6 +1200,7 @@ export const useSettings = create<SettingsState>()(
           language: isLang(p.language) ? p.language : persisted ? 'uk' : current.language,
           archivedTranslations: sanitizeNames(p.archivedTranslations),
           archivedBundles: sanitizeNames(p.archivedBundles),
+          translationNames: sanitizeNameMap(p.translationNames),
           simpleView: p.simpleView === true,
           crossRefsShown: asCrossRefsShown(p.crossRefsShown),
           displayBack: asDisplayBack(p.displayBack),

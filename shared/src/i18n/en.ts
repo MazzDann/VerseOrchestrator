@@ -786,6 +786,8 @@ export const EN: Record<string, string> = {
   'Програму збережено: {name}': 'Program saved: {name}',
   'Відкрито програму: {name}': 'Program opened: {name}',
   // control window parts (ResizeHandle, FloatingPanel, RefList, TranslationPicker, lib/*, api.ts)
+  'Бібліотеку й набори презентацій прочитано знову.':
+    'The library and presentation bundles were read again.',
   // the archive (1.26.0-beta.2)
   Архів: 'Archive',
   'Архів ({n})': 'Archive ({n})',

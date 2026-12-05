@@ -538,8 +538,15 @@ const ResultRow = memo(function ResultRow({
       {abbr}
     </span>
   );
+  // ↓ / ↑ past the rows in sight: the list follows (F1205-10: «стрілками прогорнути вниз… не відповідає»);
+  // a row under the pointer is in sight already
+  const rowRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (active) rowRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [active]);
   return (
     <Box
+      ref={rowRef}
       onClick={() => onPick(r)}
       onMouseMove={() => {
         if (!active && !isScrolling()) onPoint(index);
