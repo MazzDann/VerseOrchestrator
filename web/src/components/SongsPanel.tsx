@@ -166,7 +166,19 @@ export function SongsPanel({
   /** «Теми набору» open for this bundle (1.25.0-beta.2), instead of the bundles' list */
   const [topicsOf, setTopicsOf] = useState<{ id: string; name: string } | null>(null);
   /** a row's own menu (F1205-15): where it opens, and for which song */
-  const [rowMenu, setRowMenu] = useState<{ x: number; y: number; s: SongRow } | null>(null);
+  const [rowMenu, setRowMenu] = useState<{
+    x: number;
+    y: number;
+    s: SongRow;
+    row: HTMLElement;
+  } | null>(null);
+  // a scroll would leave it pinned where the row was
+  useEffect(() => {
+    if (!rowMenu) return;
+    const close = () => setRowMenu(null);
+    window.addEventListener('scroll', close, true);
+    return () => window.removeEventListener('scroll', close, true);
+  }, [rowMenu]);
   /** the import view (0.10.1) instead of the search */
   const [importing, setImporting] = useState(false);
   /** presentations dropped anywhere on the window (1.17.1): the import opens with them */
@@ -495,16 +507,21 @@ export function SongsPanel({
       data-selected={s.id === songId ? 'true' : undefined}
       onContextMenu={(e) => {
         e.preventDefault();
-        const r = e.currentTarget.getBoundingClientRect();
-        // the menu key: by the row, not where the pointer happens to be
-        const byKeys = e.clientX === 0 && e.clientY === 0;
-        setRowMenu({ x: byKeys ? r.left + 24 : e.clientX, y: byKeys ? r.bottom : e.clientY, s });
+        setRowMenu({ x: e.clientX, y: e.clientY, s, row: e.currentTarget });
       }}
       onClick={() => {
         openOnly(s.id);
         setHint(s.stanza !== undefined ? { songId: s.id, stanza: s.stanza } : null);
       }}
       onKeyDown={(e) => {
+        // the menu key or Shift+F10: the row's menu, by the row (a Mac: Ctrl+click)
+        if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) {
+          e.preventDefault();
+          e.stopPropagation();
+          const r = e.currentTarget.getBoundingClientRect();
+          setRowMenu({ x: r.left + 24, y: r.bottom, s, row: e.currentTarget });
+          return;
+        }
         // Enter: open it and show its first stanza (F1017-01); Space: only open it
         if (e.key === 'Enter') {
           e.preventDefault();
@@ -550,11 +567,16 @@ export function SongsPanel({
   const menu = rowMenu && (
     <Menu
       opened
-      onChange={(o) => !o && setRowMenu(null)}
+      onChange={(o) => {
+        if (o) return;
+        // the keyboard back on the row: ↑ ↓ and Enter go on from there
+        const back = rowMenu.row;
+        setRowMenu(null);
+        if (back.isConnected) back.focus();
+      }}
       position="bottom-start"
       withinPortal
       shadow="md"
-      returnFocus
     >
       <Menu.Target>
         <div style={{ position: 'fixed', left: rowMenu.x, top: rowMenu.y, width: 1, height: 1 }} />

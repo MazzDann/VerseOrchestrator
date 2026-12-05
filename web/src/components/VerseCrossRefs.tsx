@@ -1,5 +1,5 @@
-import { memo, useState, type ReactElement } from 'react';
-import { Badge, Group, HoverCard, Loader, Popover, Text } from '@mantine/core';
+import { memo, useEffect, useRef, useState, type ReactElement } from 'react';
+import { Badge, Group, Loader, Popover, Text } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../api';
 import type { CrossRefsShown } from '../settingsStore';
@@ -31,34 +31,49 @@ function Preview({
   place: string;
   children: ReactElement;
 }) {
-  const [opened, setOpened] = useState(false);
+  // nothing floating is mounted until a reference is pointed at: a long chapter has hundreds of them (review)
+  const [armed, setArmed] = useState(false);
+  const [show, setShow] = useState(false);
+  const timer = useRef(0);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
   const verses = useQuery({
     queryKey: ['verses', translationId, x.bookNumber, x.chapter],
     queryFn: () => api.verses(translationId!, x.bookNumber, x.chapter),
-    enabled: opened && translationId != null,
+    enabled: armed && translationId != null,
     staleTime: 5 * 60_000,
   });
   if (translationId == null) return children;
+  const hover = {
+    onPointerEnter: () => {
+      setArmed(true);
+      window.clearTimeout(timer.current);
+      timer.current = window.setTimeout(() => setShow(true), 350);
+    },
+    onPointerLeave: () => {
+      window.clearTimeout(timer.current);
+      setShow(false);
+    },
+  };
+  if (!armed) return <span {...hover}>{children}</span>;
   const picked = (verses.data ?? []).filter(
     (v) => v.verse >= x.verseStart && v.verse <= x.verseEnd,
   );
   return (
-    <HoverCard
-      openDelay={350}
-      closeDelay={80}
-      width={340}
-      shadow="md"
-      withinPortal
-      position="top"
-      onOpen={() => setOpened(true)}
-    >
-      <HoverCard.Target>{children}</HoverCard.Target>
-      <HoverCard.Dropdown {...keepFromRow}>
+    <Popover opened={show} width={340} shadow="md" withinPortal position="top" withArrow>
+      <Popover.Target>
+        <span {...hover}>{children}</span>
+      </Popover.Target>
+      {/* only to read: a click goes to the reference under it, not into the card */}
+      <Popover.Dropdown style={{ pointerEvents: 'none' }}>
         <Text size="xs" fw={600} mb={4}>
           {place}
         </Text>
         {verses.isPending ? (
           <Loader size="xs" />
+        ) : verses.isError ? (
+          <Text size="xs" c="dimmed">
+            {tr('Не вдалося прочитати')}
+          </Text>
         ) : picked.length === 0 ? (
           <Text size="xs" c="dimmed">
             {tr('У цьому перекладі цього місця немає')}
@@ -80,8 +95,8 @@ function Preview({
             )}
           </>
         )}
-      </HoverCard.Dropdown>
-    </HoverCard>
+      </Popover.Dropdown>
+    </Popover>
   );
 }
 

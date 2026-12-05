@@ -2364,6 +2364,7 @@ export const EN: Record<string, string> = {
   '↑ ↓ екран, ← → прев’ю': '↑ ↓ the screen, ← → the preview',
   Показати: 'Show',
   'У показі: {song}': 'In the running order: {song}',
+  'Не вдалося прочитати': 'Could not be read',
   'У цьому перекладі цього місця немає': 'This translation hasn’t this place',
   '…і ще {n}': '…and {n} more',
   '← → ведуть лише прев’ю, екран чекає «На екран»':
