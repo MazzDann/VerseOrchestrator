@@ -2362,7 +2362,7 @@ export const EN: Record<string, string> = {
   'Усі — далі / назад': 'All — next / back',
   'Усі чотири стрілки крокують показом': 'All four arrows step the show',
   '↑ ↓ екран, ← → прев’ю': '↑ ↓ the screen, ← → the preview',
-  'Показати': 'Show',
+  Показати: 'Show',
   'У показі: {song}': 'In the running order: {song}',
   'У цьому перекладі цього місця немає': 'This translation hasn’t this place',
   '…і ще {n}': '…and {n} more',
