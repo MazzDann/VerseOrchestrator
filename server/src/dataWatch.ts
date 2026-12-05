@@ -14,10 +14,13 @@ export interface DataWatch {
   stop(): void;
 }
 
-const libSign = (file: string): string => {
-  const st = fs.statSync(file, { throwIfNoEntry: false });
-  return st ? `${st.size}|${st.mtimeMs}` : '';
-};
+const libSign = (file: string): string =>
+  [file, `${file}-wal`]
+    .map((f) => {
+      const st = fs.statSync(f, { throwIfNoEntry: false });
+      return st ? `${st.size}|${st.mtimeMs}` : '';
+    })
+    .join('/');
 
 const dirSign = (dir: string): string => {
   try {

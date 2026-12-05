@@ -126,6 +126,7 @@ export function SearchPanel({
   useLang();
   const [debounced] = useDebouncedValue(query, 200);
   const [highlight, setHighlight] = useState(0);
+  const keyed = useRef(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const current = scope === 'current' && primaryId != null;
@@ -225,11 +226,13 @@ export function SearchPanel({
     if (e.key === 'Enter' && splitPlaces(query)) return false; // the field's goTo takes it
     if (e.key === 'ArrowDown' && rows.length > 0) {
       e.preventDefault();
+      keyed.current = true;
       setHighlight((h) => Math.min(rows.length - 1, h + 1));
       return true;
     }
     if (e.key === 'ArrowUp' && rows.length > 0) {
       e.preventDefault();
+      keyed.current = true;
       setHighlight((h) => Math.max(0, h - 1));
       return true;
     }
@@ -391,10 +394,14 @@ export function SearchPanel({
                 own={row.own}
                 index={i}
                 active={i === highlight}
+                keyed={keyed}
                 terms={terms}
                 onPick={onRowPick}
                 onOpenIn={onOpenIn}
-                onPoint={setHighlight}
+                onPoint={(n) => {
+                  keyed.current = false;
+                  setHighlight(n);
+                }}
               />
             ))}
             {docRows.length > 0 && (
@@ -502,6 +509,7 @@ const ResultRow = memo(function ResultRow({
   onPick,
   onOpenIn,
   onPoint,
+  keyed,
 }: {
   r: SearchResult;
   /** the other translations that have this verse (one row for all), named, each with its hit */
@@ -515,6 +523,8 @@ const ResultRow = memo(function ResultRow({
   /** open the place in that translation (it leads) — F1114-17 */
   onOpenIn: (r: SearchResult) => void;
   onPoint: (index: number) => void;
+  /** the highlight was moved by the keys (not the pointer): the row comes into sight */
+  keyed: MutableRefObject<boolean>;
 }) {
   const named = (abbr: string, hit: SearchResult) => (
     <span
@@ -542,8 +552,8 @@ const ResultRow = memo(function ResultRow({
   // a row under the pointer is in sight already
   const rowRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (active) rowRef.current?.scrollIntoView({ block: 'nearest' });
-  }, [active]);
+    if (active && keyed.current) rowRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [active, keyed]);
   return (
     <Box
       ref={rowRef}

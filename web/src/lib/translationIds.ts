@@ -21,7 +21,10 @@ export function idRemap(
   for (const [id, abbr] of Object.entries(names)) {
     const n = Number(id);
     if (byId.get(n) === abbr) continue;
-    out.set(n, byName.get(abbr) ?? null);
+    // not in this library (a partial list, a library still being copied): left as it is, and its name kept
+    const to = byName.get(abbr);
+    if (to !== undefined) out.set(n, to);
+    else if (byId.has(n)) out.set(n, null); // the id is another translation's now
   }
   return out;
 }
@@ -50,11 +53,13 @@ export function followRenumbering(list: readonly { id: number; abbr: string }[])
   if (!list.length) return 0;
   const settings = useSettings.getState();
   const remap = idRemap(settings.translationNames, list);
-  const moved = [...remap.values()].filter((v) => v != null).length;
+  const count = [...remap.values()].filter((v) => v != null).length;
   if (remap.size) {
     const sel = useStore.getState().selectedTranslationIds;
-    if (sel.some((id) => remap.has(id)))
-      useStore.setState({ selectedTranslationIds: moveIds(sel, remap) });
+    const moved = moveIds(sel, remap);
+    // never none: the trim and the first translation's choice decide then, as before
+    if (sel.some((id) => remap.has(id)) && moved.length)
+      useStore.setState({ selectedTranslationIds: moved });
     const p = usePlaylist.getState();
     usePlaylist.setState({
       items: moveItems(p.items, remap),
@@ -68,8 +73,15 @@ export function followRenumbering(list: readonly { id: number; abbr: string }[])
       });
     useSettings.setState({ history: refs(settings.history), bookmarks: refs(settings.bookmarks) });
   }
-  const names = Object.fromEntries(list.map((t) => [String(t.id), t.abbr]));
+  // the names of ids this library hasn't stay, unless the id is another translation's now
+  const here = new Set(list.map((t) => String(t.id)));
+  const names = {
+    ...Object.fromEntries(
+      Object.entries(settings.translationNames).filter(([id]) => !here.has(id)),
+    ),
+    ...Object.fromEntries(list.map((t) => [String(t.id), t.abbr])),
+  };
   if (JSON.stringify(names) !== JSON.stringify(settings.translationNames))
     useSettings.setState({ translationNames: names });
-  return moved;
+  return count;
 }

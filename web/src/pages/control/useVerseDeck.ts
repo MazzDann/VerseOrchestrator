@@ -46,6 +46,7 @@ export function useVerseDeck({
   followQrStyle,
   slideTemplate,
   previewOverride,
+  isLeader,
 }: {
   selectedIds: number[];
   primaryId: number | null;
@@ -60,6 +61,8 @@ export function useVerseDeck({
   followQrStyle: QrStyle;
   slideTemplate: SlideTemplate | null;
   previewOverride: Slide | null;
+  /** this window is the one in charge (lib/leader.ts) */
+  isLeader: boolean;
 }) {
   // Active page when a long passage is split across multiple slides.
   const [pageIndex, setPageIndex] = useState(0);
@@ -93,10 +96,18 @@ export function useVerseDeck({
   useEffect(() => {
     if (awaitingServer || !translationsQuery.isSuccess || translations.length === 0) return;
     // a library numbered anew (F1205-09): the ids follow their translations first
-    if (followRenumbering(translations)) return;
+    // one window does it (the one in charge): two would move the same ids twice
+    if (isLeader && effectiveSource === 'server' && followRenumbering(translations)) return;
     const known = selectedIds.filter((id) => translations.some((t) => t.id === id));
     if (known.length !== selectedIds.length) useStore.getState().setTranslations(known);
-  }, [awaitingServer, translationsQuery.isSuccess, translations, selectedIds]);
+  }, [
+    awaitingServer,
+    translationsQuery.isSuccess,
+    translations,
+    selectedIds,
+    isLeader,
+    effectiveSource,
+  ]);
 
   const booksQuery = useQuery({
     queryKey: ['books', primaryId],

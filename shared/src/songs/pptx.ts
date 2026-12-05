@@ -500,7 +500,14 @@ const colorOf = (fill: string | undefined, theme: Theme | undefined): string =>
 export function textSize(shape: string, theme?: Theme): number {
   const runs = [...shape.matchAll(/<a:r\b[^>]*>([\s\S]*?)<\/a:r>/g)].map((m) => ({
     sz: Number(first(m[1], /<a:rPr\b[^>]*\bsz="(\d+)"/) ?? 0),
-    fill: colorOf(first(m[1], /<a:rPr\b[\s\S]*?<a:solidFill>([\s\S]*?)<\/a:solidFill>/), theme),
+    // its text's fill, not its outline's (<a:ln> comes first inside <a:rPr>)
+    fill: colorOf(
+      first(
+        m[1].replace(/<a:ln\b[\s\S]*?<\/a:ln>/g, ''),
+        /<a:rPr\b[\s\S]*?<a:solidFill>([\s\S]*?)<\/a:solidFill>/,
+      ),
+      theme,
+    ),
     n: [...m[1].matchAll(/<a:t>([\s\S]*?)<\/a:t>/g)]
       .map((t) => t[1])
       .join('')
