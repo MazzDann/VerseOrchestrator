@@ -114,17 +114,14 @@ const WHERE: { id: Where; label: string }[] = [
   { id: 'chosen', label: N_('Вибрані книги…') },
 ];
 /** MyBible's book numbers: the Old Testament (with its other books) below 470, Matthew…John 470–500. */
-function booksOf(where: Where, book: number | null, chosen: number[]): number[] {
-  if (where === 'ot') return range(10, 469);
-  if (where === 'nt') return range(470, 999);
-  if (where === 'gospels') return [470, 480, 490, 500];
-  if (where === 'book') return book != null ? [book] : [];
-  if (where === 'chosen') return chosen;
+function booksOf(where: Where, book: number | null, chosen: number[]): [number, number][] {
+  if (where === 'ot') return [[1, 469]];
+  if (where === 'nt') return [[470, 999]];
+  if (where === 'gospels') return [[470, 500]];
+  if (where === 'book') return book != null ? [[book, book]] : [];
+  if (where === 'chosen') return chosen.map((n) => [n, n]);
   return [];
 }
-/** every book number between: the library's numbers are multiples of 10 and a few between (165, 192 …) */
-const range = (from: number, to: number) =>
-  Array.from({ length: to - from + 1 }, (_, i) => from + i);
 
 /**
  * The results of the one search (1.8.12-beta.4, the author's calls; F3 / Ctrl+F = the main
@@ -165,9 +162,10 @@ export function SearchPanel({
   /** where to look (F1205-14): for this search only — a narrowed search must not stay so unnoticed */
   const [where, setWhere] = useState<Where>('all');
   const [chosenBooks, setChosenBooks] = useState<string[]>([]);
+  // closed, or «Ця книга» with no book open: the whole Bible again, said so by the control
   useEffect(() => {
-    if (!open) setWhere('all');
-  }, [open]);
+    if (!open || (where === 'book' && bookNumber == null)) setWhere('all');
+  }, [open, where, bookNumber]);
   const bookList = useQuery({
     queryKey: ['books', primaryId],
     queryFn: () => api.books(primaryId!),

@@ -2861,8 +2861,9 @@ app.get(
         skip: skipAsked(req.query.skip) ?? operatorArchive().translations,
         books: String(req.query.books ?? '')
           .split(',')
-          .filter((x) => x !== '')
-          .map(Number),
+          .map((x) => x.split('-').map(Number))
+          .filter((r): r is [number, number] => r.length === 2)
+          .map(([a, b]) => [a, b] as const),
       }),
     );
   }),

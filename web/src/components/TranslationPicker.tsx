@@ -95,6 +95,7 @@ export function TranslationPicker({
   const [filter, setFilter] = useState('');
 
   const [archiveOpen, setArchiveOpen] = useState(false);
+  const q = filter.trim().toLowerCase();
   /**
    * The language groups fold (1.27.0-beta.3, F1205-03: «коли перекладів багато… щоб переклади вкладались і займали менше
    * місця»), as the settings' themes do: with many translations the interface language's group and those with a
@@ -105,14 +106,13 @@ export function TranslationPicker({
   const langOpen = (lang: string, items: Translation[]): boolean =>
     !foldable ||
     q !== '' ||
-    (langChoice[lang] ??
-      (inLanguage(lang, uiLang) || items.some((t) => selectedIds.includes(t.id))));
+    items.some((t) => selectedIds.includes(t.id)) ||
+    (langChoice[lang] ?? inLanguage(lang, uiLang));
   const toggleLang = (lang: string, items: Translation[]) => {
     const next = { ...langChoice, [lang]: !langOpen(lang, items) };
     setLangChoice(next);
     keepLangChoice(next);
   };
-  const q = filter.trim().toLowerCase();
   const { groups, away } = useMemo(() => {
     const map = new Map<string, Translation[]>();
     const gone = new Set(archived);

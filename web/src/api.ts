@@ -930,12 +930,16 @@ export const api = {
   search: (
     q: string,
     translationIds: number[],
-    opts: { inOrder?: boolean; skip?: readonly string[]; books?: readonly number[] } = {},
+    opts: {
+      inOrder?: boolean;
+      skip?: readonly string[];
+      books?: readonly (readonly [number, number])[];
+    } = {},
   ) =>
     fromLibrary(
       SearchResponseSchema,
       (l) => l.search(q, translationIds, opts),
-      `/api/search?q=${encodeURIComponent(q)}&translations=${translationIds.join(',')}${opts.inOrder ? '&order=1' : ''}${skipParam(opts.skip)}${opts.books?.length ? `&books=${opts.books.join(',')}` : ''}`,
+      `/api/search?q=${encodeURIComponent(q)}&translations=${translationIds.join(',')}${opts.inOrder ? '&order=1' : ''}${skipParam(opts.skip)}${opts.books?.length ? `&books=${opts.books.map((r) => r.join('-')).join(',')}` : ''}`,
     ),
   strong: (num: string, book?: number) =>
     fromLibrary(

@@ -1675,7 +1675,12 @@ export function createLibrary(db: SqlDriver, opts: LibraryOptions = {}) {
     return out;
   }
 
-  async function searchByMeaning(text: string, ids: number[]): Promise<SearchResponse> {
+  async function searchByMeaning(
+    text: string,
+    ids: number[],
+    /** only places in these books (F1205-14): taken out before the cut, not after */
+    keep: (book: number) => boolean = () => true,
+  ): Promise<SearchResponse> {
     if (!text) return { kind: 'empty', results: [] };
     if (!opts.embed || !(await hasVectors()))
       return { kind: 'meaning', results: [], missing: 'model' };
@@ -1785,7 +1790,7 @@ export function createLibrary(db: SqlDriver, opts: LibraryOptions = {}) {
       if (!had) byPlace.set(key, h);
       else if (rank(h.tid) < rank(had.tid)) byPlace.set(key, { ...had, tid: h.tid });
     }
-    ranked.splice(0, ranked.length, ...byPlace.values());
+    ranked.splice(0, ranked.length, ...[...byPlace.values()].filter((h) => keep(h.book)));
     if (!ranked.length) return { kind: 'meaning', results: [] };
     const best = Math.max(...ranked.map(score));
     // far below the best: left out — a few always stay
@@ -2003,7 +2008,11 @@ export function createLibrary(db: SqlDriver, opts: LibraryOptions = {}) {
   async function search(
     query: string,
     translationIds: number[],
-    opts: { inOrder?: boolean; skip?: readonly string[]; books?: readonly number[] } = {},
+    opts: {
+      inOrder?: boolean;
+      skip?: readonly string[];
+      books?: readonly (readonly [number, number])[];
+    } = {},
   ): Promise<SearchResponse> {
     const inOrder = !!opts.inOrder && orderMatters(query);
     // more places read when the order sifts them, so the ones in order past the first 300 aren't lost
@@ -2016,15 +2025,17 @@ export function createLibrary(db: SqlDriver, opts: LibraryOptions = {}) {
     if (ids.length === 0) return { kind: 'empty', results: [] };
 
     // only these books (1.27.0-beta.3, F1205-14: «пошук… по певних книгах для дослідження»); a reference goes anyway
-    const books = (opts.books ?? []).filter((n) => Number.isInteger(n) && n > 0).slice(0, 100);
-    const inBooks = books.length ? ` AND v.book_number IN (${placeholders(books.length)})` : '';
+    // as ranges of book numbers: «Старий Заповіт» is one (10–469), a few chosen books a few
+    const ranges = (opts.books ?? [])
+      .filter(([a, b]) => Number.isInteger(a) && Number.isInteger(b) && a > 0 && b >= a)
+      .slice(0, 60);
+    const inBooks = ranges.length
+      ? ` AND (${ranges.map(() => 'v.book_number BETWEEN ? AND ?').join(' OR ')})`
+      : '';
+    const books = ranges.flat();
+    const inRange = (n: number) => !ranges.length || ranges.some(([a, b]) => n >= a && n <= b);
     const meaning = MEANING_PREFIX.exec(query);
-    if (meaning) {
-      const found = await searchByMeaning(query.slice(meaning[0].length).trim(), ids);
-      return books.length
-        ? { ...found, results: found.results.filter((r) => books.includes(r.bookNumber)) }
-        : found;
-    }
+    if (meaning) return searchByMeaning(query.slice(meaning[0].length).trim(), ids, inRange);
 
     const ref = parseReference(query);
     if (ref) {

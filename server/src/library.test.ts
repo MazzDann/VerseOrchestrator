@@ -212,9 +212,12 @@ describe('library queries (shared, engine-agnostic)', () => {
       ...new Set(r.results.map((x) => x.bookNumber)),
     ];
     expect(books(await lib.search('чотири', [1]))).toEqual(expect.arrayContaining([60, 290]));
-    expect(books(await lib.search('чотири', [1], { books: [290] }))).toEqual([290]);
-    expect(books(await lib.search('чотири', [1], { books: [470, 480, 490, 500] }))).toEqual([]);
-    expect(books(await lib.search('Ів 3:16', [1], { books: [290] }))).toEqual([500]);
+    expect(books(await lib.search('чотири', [1], { books: [[290, 290]] }))).toEqual([290]);
+    expect(books(await lib.search('чотири', [1], { books: [[470, 500]] }))).toEqual([]);
+    expect(
+      books(await lib.search('чотири', [1], { books: [[1, 469]] })).sort((a, b) => a - b),
+    ).toEqual([60, 290]);
+    expect(books(await lib.search('Ів 3:16', [1], { books: [[290, 290]] }))).toEqual([500]);
   });
 
   it('optional tables absent → empty, not an error', async () => {
