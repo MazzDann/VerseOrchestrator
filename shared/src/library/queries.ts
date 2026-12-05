@@ -1675,7 +1675,12 @@ export function createLibrary(db: SqlDriver, opts: LibraryOptions = {}) {
     return out;
   }
 
-  async function searchByMeaning(text: string, ids: number[]): Promise<SearchResponse> {
+  async function searchByMeaning(
+    text: string,
+    ids: number[],
+    /** only places in these books (F1205-14): taken out before the cut, not after */
+    keep: (book: number) => boolean = () => true,
+  ): Promise<SearchResponse> {
     if (!text) return { kind: 'empty', results: [] };
     if (!opts.embed || !(await hasVectors()))
       return { kind: 'meaning', results: [], missing: 'model' };
@@ -1785,7 +1790,7 @@ export function createLibrary(db: SqlDriver, opts: LibraryOptions = {}) {
       if (!had) byPlace.set(key, h);
       else if (rank(h.tid) < rank(had.tid)) byPlace.set(key, { ...had, tid: h.tid });
     }
-    ranked.splice(0, ranked.length, ...byPlace.values());
+    ranked.splice(0, ranked.length, ...[...byPlace.values()].filter((h) => keep(h.book)));
     if (!ranked.length) return { kind: 'meaning', results: [] };
     const best = Math.max(...ranked.map(score));
     // far below the best: left out — a few always stay
@@ -2003,7 +2008,11 @@ export function createLibrary(db: SqlDriver, opts: LibraryOptions = {}) {
   async function search(
     query: string,
     translationIds: number[],
-    opts: { inOrder?: boolean; skip?: readonly string[] } = {},
+    opts: {
+      inOrder?: boolean;
+      skip?: readonly string[];
+      books?: readonly (readonly [number, number])[];
+    } = {},
   ): Promise<SearchResponse> {
     const inOrder = !!opts.inOrder && orderMatters(query);
     // more places read when the order sifts them, so the ones in order past the first 300 aren't lost
@@ -2015,8 +2024,18 @@ export function createLibrary(db: SqlDriver, opts: LibraryOptions = {}) {
     const ids = translationIds.length ? translationIds : await translationsToSearch(opts.skip);
     if (ids.length === 0) return { kind: 'empty', results: [] };
 
+    // only these books (1.27.0-beta.3, F1205-14: «пошук… по певних книгах для дослідження»); a reference goes anyway
+    // as ranges of book numbers: «Старий Заповіт» is one (10–469), a few chosen books a few
+    const ranges = (opts.books ?? [])
+      .filter(([a, b]) => Number.isInteger(a) && Number.isInteger(b) && a > 0 && b >= a)
+      .slice(0, 60);
+    const inBooks = ranges.length
+      ? ` AND (${ranges.map(() => 'v.book_number BETWEEN ? AND ?').join(' OR ')})`
+      : '';
+    const books = ranges.flat();
+    const inRange = (n: number) => !ranges.length || ranges.some(([a, b]) => n >= a && n <= b);
     const meaning = MEANING_PREFIX.exec(query);
-    if (meaning) return searchByMeaning(query.slice(meaning[0].length).trim(), ids);
+    if (meaning) return searchByMeaning(query.slice(meaning[0].length).trim(), ids, inRange);
 
     const ref = parseReference(query);
     if (ref) {
@@ -2047,10 +2066,10 @@ export function createLibrary(db: SqlDriver, opts: LibraryOptions = {}) {
            JOIN verses_fts f ON f.tsv @@ q
            JOIN verses v ON v.id = f.id
            JOIN books b ON b.translation_id = v.translation_id AND b.book_number = v.book_number
-           WHERE f.translation_id IN (${placeholders(ids.length)})
+           WHERE f.translation_id IN (${placeholders(ids.length)})${inBooks}
            ORDER BY ts_rank(f.tsv, q) DESC, f.id
            LIMIT ${limit}`,
-          [q, ...ids],
+          [q, ...ids, ...books],
         );
         return { kind: 'text', results: sift(rows).map(rowToResult) };
       } catch {
@@ -2075,10 +2094,10 @@ export function createLibrary(db: SqlDriver, opts: LibraryOptions = {}) {
            FROM verses_fts
            JOIN verses v ON v.id = verses_fts.rowid
            JOIN books b ON b.translation_id = v.translation_id AND b.book_number = v.book_number
-           WHERE verses_fts MATCH ?
+           WHERE verses_fts MATCH ?${inBooks}
            ORDER BY bm25(verses_fts, 1.0, 0.0)
            LIMIT ${limit}`,
-          [`{text_norm}: (${match}) AND {tr}: (${tr})`],
+          [`{text_norm}: (${match}) AND {tr}: (${tr})`, ...books],
         );
       } else if (segmented) {
         // Segmented index, but post-filtering is cheaper here (rare word, or most
@@ -2089,10 +2108,10 @@ export function createLibrary(db: SqlDriver, opts: LibraryOptions = {}) {
            FROM verses_fts
            JOIN verses v ON v.id = verses_fts.rowid
            JOIN books b ON b.translation_id = v.translation_id AND b.book_number = v.book_number
-           WHERE verses_fts MATCH ? AND v.translation_id IN (${placeholders(ids.length)})
+           WHERE verses_fts MATCH ? AND v.translation_id IN (${placeholders(ids.length)})${inBooks}
            ORDER BY bm25(verses_fts, 1.0, 0.0)
            LIMIT ${limit}`,
-          [`{text_norm}: (${match})`, ...ids],
+          [`{text_norm}: (${match})`, ...ids, ...books],
         );
       } else {
         // Older libraries: one shared index, filter by translation after matching.
@@ -2102,10 +2121,10 @@ export function createLibrary(db: SqlDriver, opts: LibraryOptions = {}) {
            FROM verses_fts
            JOIN verses v ON v.id = verses_fts.rowid
            JOIN books b ON b.translation_id = v.translation_id AND b.book_number = v.book_number
-           WHERE verses_fts MATCH ? AND v.translation_id IN (${placeholders(ids.length)})
+           WHERE verses_fts MATCH ? AND v.translation_id IN (${placeholders(ids.length)})${inBooks}
            ORDER BY rank
            LIMIT ${limit}`,
-          [match, ...ids],
+          [match, ...ids, ...books],
         );
       }
     } catch {

@@ -24,7 +24,7 @@ import {
 } from '@tabler/icons-react';
 import { type Translation } from '../api';
 import { tr, useLang } from '../i18n';
-import { languageFirst } from '../lib/translationOrder';
+import { inLanguage, languageFirst } from '../lib/translationOrder';
 
 interface Props {
   translations: Translation[];
@@ -42,6 +42,31 @@ interface Props {
 }
 
 const NONE: readonly string[] = [];
+
+/** More translations than this: the language groups fold. */
+const FOLD_FROM = 8;
+const LANG_KEY = 'vo:translationGroups';
+function readLangChoice(): Record<string, boolean> {
+  try {
+    const v = JSON.parse(localStorage.getItem(LANG_KEY) ?? '{}') as unknown;
+    return v && typeof v === 'object' && !Array.isArray(v)
+      ? Object.fromEntries(
+          Object.entries(v as Record<string, unknown>).filter(
+            (e): e is [string, boolean] => typeof e[1] === 'boolean',
+          ),
+        )
+      : {};
+  } catch {
+    return {};
+  }
+}
+function keepLangChoice(v: Record<string, boolean>): void {
+  try {
+    localStorage.setItem(LANG_KEY, JSON.stringify(v));
+  } catch {
+    /* a private window: for this visit */
+  }
+}
 
 /**
  * Inline, grouped-by-language checklist for picking the active translation(s).
@@ -71,6 +96,23 @@ export function TranslationPicker({
 
   const [archiveOpen, setArchiveOpen] = useState(false);
   const q = filter.trim().toLowerCase();
+  /**
+   * The language groups fold (1.27.0-beta.3, F1205-03: «коли перекладів багато… щоб переклади вкладались і займали менше
+   * місця»), as the settings' themes do: with many translations the interface language's group and those with a
+   * translation ticked start open, the rest folded; what the operator opens or folds is remembered.
+   */
+  const [langChoice, setLangChoice] = useState<Record<string, boolean>>(readLangChoice);
+  const foldable = translations.length > FOLD_FROM;
+  const langOpen = (lang: string, items: Translation[]): boolean =>
+    !foldable ||
+    q !== '' ||
+    items.some((t) => selectedIds.includes(t.id)) ||
+    (langChoice[lang] ?? inLanguage(lang, uiLang));
+  const toggleLang = (lang: string, items: Translation[]) => {
+    const next = { ...langChoice, [lang]: !langOpen(lang, items) };
+    setLangChoice(next);
+    keepLangChoice(next);
+  };
   const { groups, away } = useMemo(() => {
     const map = new Map<string, Translation[]>();
     const gone = new Set(archived);
@@ -221,11 +263,38 @@ export function TranslationPicker({
               }}
             >
               {groups.map(([lang, items]) => (
-                <div key={lang}>
+                <div key={lang} data-lang-group={lang}>
                   <Group className="vo-archive-row" gap={4} wrap="nowrap" mt={6} mb={2}>
-                    <Text size="10px" c="dimmed" fw={700} tt="uppercase" style={{ flex: 1 }}>
-                      {lang}
-                    </Text>
+                    <UnstyledButton
+                      aria-expanded={langOpen(lang, items)}
+                      disabled={!!q || !foldable}
+                      onClick={() => toggleLang(lang, items)}
+                      style={{
+                        flex: 1,
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 4,
+                        minWidth: 0,
+                      }}
+                    >
+                      {foldable &&
+                        !q &&
+                        (langOpen(lang, items) ? (
+                          <IconChevronDown size={12} />
+                        ) : (
+                          <IconChevronRight size={12} />
+                        ))}
+                      <Text size="10px" c="dimmed" fw={700} tt="uppercase">
+                        {lang}
+                      </Text>
+                      {foldable && (
+                        <Text size="10px" c="dimmed">
+                          {items.some((t) => selectedIds.includes(t.id))
+                            ? `${items.filter((t) => selectedIds.includes(t.id)).length}/${items.length}`
+                            : items.length}
+                        </Text>
+                      )}
+                    </UnstyledButton>
                     {onArchive && groups.length > 1 && !q && items.length > 1 && (
                       <Tooltip label={tr('Усю групу в архів')} withArrow openDelay={300}>
                         <ActionIcon
@@ -246,7 +315,7 @@ export function TranslationPicker({
                       </Tooltip>
                     )}
                   </Group>
-                  {items.map(row)}
+                  {langOpen(lang, items) && items.map(row)}
                 </div>
               ))}
               {away.length > 0 && (
