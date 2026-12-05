@@ -524,6 +524,8 @@ export function Control() {
     followQrStyle,
     slideTemplate,
     previewOverride,
+
+    isLeader,
   });
 
   /** «Відлік» open (1.5.0): its fields and buttons own the keys, as the palette's do */

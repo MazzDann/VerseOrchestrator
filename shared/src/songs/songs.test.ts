@@ -870,5 +870,21 @@ describe('the font size of a box (PPTX_READER 6, F1107-11)', () => {
     // nothing sized with text: the first size in the box, as before
     expect(textSize(`<a:rPr sz="3200"/>${box(run(null, 'x'))}`)).toBe(3200);
     expect(textSize(box(run(null, 'x')))).toBe(0);
+    // an echo in another colour, longer and smaller, doesn't set the chorus's size (7, F1205-01)
+    const tinted = (sz: number, text: string) =>
+      `<a:r><a:rPr sz="${sz}"><a:solidFill><a:srgbClr val="FFFF00"/></a:solidFill></a:rPr><a:t>${text}</a:t></a:r>`;
+    const own = (sz: number, text: string) =>
+      `<a:r><a:rPr sz="${sz}"><a:solidFill><a:schemeClr val="bg1"/></a:solidFill></a:rPr><a:t>${text}</a:t></a:r>`;
+    expect(
+      textSize(
+        box(
+          own(3600, 'Приспів:'),
+          own(5400, 'Славмо всі Ісуса'),
+          tinted(3200, '(Славмо всі Ісуса, славмо, славмо всі Ісуса)'),
+        ),
+      ),
+    ).toBe(5400);
+    // the first run in another colour than the rest: that one is the box's
+    expect(textSize(box(tinted(3200, 'abcdef'), own(5400, 'ab')))).toBe(3200);
   });
 });

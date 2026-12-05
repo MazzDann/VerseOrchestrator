@@ -250,6 +250,14 @@ export function useHub({
           for (const key of DOC_KEYS) void queryClient.invalidateQueries({ queryKey: [key] });
         } else if (f.type === 'remotes') {
           void queryClient.invalidateQueries({ queryKey: ['remotes'] });
+        } else if (f.type === 'library') {
+          // a data pack copied in while the app ran (1.27.0-beta.1, F1205-09): read everything anew
+          void queryClient.invalidateQueries();
+          notifications.show({
+            message: tr('Бібліотеку й набори презентацій прочитано знову.'),
+            color: 'gray',
+            autoClose: 3000,
+          });
         } else if (f.type === 'rebuild') {
           // «Пересканувати модулі» moved on, maybe from another window (1.12.4): its progress
           // here, and at its end this window reads the new library

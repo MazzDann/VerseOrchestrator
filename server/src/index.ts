@@ -36,6 +36,7 @@ import {
   notifyRemotesChanged,
   notifyDocuments,
   notifyRebuild,
+  notifyLibraryChanged,
   notifyUiStateRestored,
   publishLive,
   viewerCount,
@@ -72,6 +73,7 @@ import {
 import { getUiState, initUiState, isUiKey, operatorArchive, saveUiEntry } from './uiState.js';
 import { skipAsked } from './archive.js';
 import { parseSongImport, syncSongsAtStart } from './songs.js';
+import { watchData } from './dataWatch.js';
 import { converterFor, convertBytes, converters, type Converter } from './convert.js';
 import { createDocuments, openFolder } from './documents.js';
 import { readPdfs } from './pdfReader.js';
@@ -258,6 +260,7 @@ const rebuild = createRebuildJob({
   start: startBuilder,
   onSettled: () => {
     closeDb(); // the next read opens the new library
+    dataWatch.rebase();
     songVectorsSoon(2000); // its songs by meaning (1.25.0-beta.1)
     // a file put into the documents folder while the builder ran
     setTimeout(() => {
@@ -2467,8 +2470,30 @@ function refreshSongs(dir: string): number | null {
   const n = refreshLibrarySongs(libraryPath, dir);
   closeDb(); // the next read sees the new songs
   songVectorsSoon(); // the changed songs by meaning too (1.25.0-beta.1)
+  dataWatch.rebase(); // written by the app itself
   return n;
 }
+
+/**
+ * Data put in by hand while the app runs (1.27.0-beta.1, F1205-09: a data pack copied over the folder): a new
+ * library is opened anew, new bundles read into it, and the windows read everything again.
+ */
+const dataWatch = watchData({
+  libraryPath,
+  songsDir: bundlesDir(dataDir),
+  busy: () => rebuilding(),
+  onLibrary: () => {
+    console.log('[server] the library file changed: opened anew');
+    closeDb();
+    songVectorsSoon(2000);
+  },
+  onSongs: () => {
+    syncSongsAtStart({ dataDir, repoRoot, libraryPath, log: (m) => console.log(`[server] ${m}`) });
+    closeDb();
+    songVectorsSoon(2000);
+    notifyLibraryChanged();
+  },
+});
 
 const notDuringRebuild = () => {
   if (rebuilding())

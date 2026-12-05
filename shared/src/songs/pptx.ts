@@ -15,7 +15,7 @@ import { unzipSync, strFromU8 } from 'fflate';
  * around its text, so a title lifted with empty lines no longer drops onto the authors; 6 — 1.21.3:
  * the font size most of a box's text is in, not its first run's — `textSize`).
  */
-export const PPTX_READER = 6;
+export const PPTX_READER = 7;
 
 /**
  * A second part (1.3.0): words the file colours apart from the rest of the box — an echo or
@@ -118,7 +118,7 @@ const slideNum = (name: string): number =>
 
 const first = (xml: string, re: RegExp): string | undefined => xml.match(re)?.[1];
 
-interface Theme {
+export interface Theme {
   colors: Record<string, string>; // dk1, lt1, dk2, lt2, accent1..6 → hex
   clrMap: Record<string, string>; // bg1, tx1, … → dkN/ltN/accentN
   majorLatin: string;
@@ -157,10 +157,15 @@ function parseTheme(themeXml: string, masterXml: string): Theme {
 }
 
 /** Resolve a `<a:solidFill>` block (srgbClr or schemeClr) to a hex colour, via the theme. */
+const PRESET: Record<string, string> = { white: '#ffffff', black: '#000000' };
+
 function resolveFill(fillXml: string | undefined, theme: Theme): string | null {
   if (!fillXml) return null;
   const srgb = first(fillXml, /<a:srgbClr val="([0-9A-Fa-f]{6})"/);
   if (srgb) return `#${srgb.toLowerCase()}`;
+  // a preset by name (7): «white» beside a theme's white is one colour
+  const preset = first(fillXml, /<a:prstClr val="(\w+)"/);
+  if (preset) return PRESET[preset] ?? null;
   let scheme = first(fillXml, /<a:schemeClr val="(\w+)"/);
   if (!scheme) return null;
   scheme = theme.clrMap[scheme] ?? scheme; // bg1→lt1, tx1→dk1, …
@@ -474,25 +479,45 @@ function boxOf(shape: string, sw: number, sh: number, theme: Theme) {
   // Original font size: <a:rPr sz="N"> is in hundredths of a point; express it as a
   // percentage of the slide height (cqh) so the projected slide matches the pptx
   // exactly, regardless of screen size, instead of auto-fitting to the text box.
-  const szRaw = textSize(shape);
+  const szRaw = textSize(shape, theme);
   const size = szRaw && sh ? (szRaw * 12700) / sh : 0;
   return { color, font, bold, align, x, y, w, h, size };
 }
+
+/** A run's colour as drawn (white by name or by the theme is one colour); none of its own: '' */
+const colorOf = (fill: string | undefined, theme: Theme | undefined): string =>
+  !fill ? '' : ((theme && resolveFill(`<a:solidFill>${fill}</a:solidFill>`, theme)) ?? fill);
 
 /**
  * The box's font size (hundredths of a point): the one most of its text is in — not the first
  * run's (6, F1107-11: a chorus opening with a small «Приспів:» was drawn at that label's size,
  * half the verses' — 286 of the ПС book's 2 899 slides); a tie goes to the bigger. Runs without
  * a size of their own don't count; with none sized, the first size in the box, as before.
+ * 7 (F1205-01): only the runs in the box's own colour (the first run's) count — a chorus's echo in
+ * another colour, «(Славмо всі Ісуса, славмо…)», is often longer and smaller, and made the whole
+ * chorus half the verses' size (ПС №175, 181, 190).
  */
-export function textSize(shape: string): number {
+export function textSize(shape: string, theme?: Theme): number {
+  const runs = [...shape.matchAll(/<a:r\b[^>]*>([\s\S]*?)<\/a:r>/g)].map((m) => ({
+    sz: Number(first(m[1], /<a:rPr\b[^>]*\bsz="(\d+)"/) ?? 0),
+    // its text's fill, not its outline's (<a:ln> comes first inside <a:rPr>)
+    fill: colorOf(
+      first(
+        m[1].replace(/<a:ln\b[\s\S]*?<\/a:ln>/g, ''),
+        /<a:rPr\b[\s\S]*?<a:solidFill>([\s\S]*?)<\/a:solidFill>/,
+      ),
+      theme,
+    ),
+    n: [...m[1].matchAll(/<a:t>([\s\S]*?)<\/a:t>/g)]
+      .map((t) => t[1])
+      .join('')
+      .replace(/\s+/g, '').length,
+  }));
+  const own = runs.find((r) => r.n)?.fill ?? '';
+  const mine = runs.filter((r) => r.fill === own && r.sz && r.n);
   const chars = new Map<number, number>();
-  for (const m of shape.matchAll(/<a:r\b[^>]*>([\s\S]*?)<\/a:r>/g)) {
-    const sz = Number(first(m[1], /<a:rPr\b[^>]*\bsz="(\d+)"/) ?? 0);
-    const text = [...m[1].matchAll(/<a:t>([\s\S]*?)<\/a:t>/g)].map((t) => t[1]).join('');
-    const n = text.replace(/\s+/g, '').length;
+  for (const { sz, n } of mine.length ? mine : runs)
     if (sz && n) chars.set(sz, (chars.get(sz) ?? 0) + n);
-  }
   let best = 0;
   let most = 0;
   for (const [sz, n] of chars)

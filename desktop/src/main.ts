@@ -418,6 +418,7 @@ ipcMain.handle('vo-show-settings', async (e, box: unknown) => {
     ]);
     if (w.isDestroyed()) return false;
     w.show();
+    w.setOpacity(1);
   } else if (w.isMinimized()) w.restore();
   w.focus();
   return true;
@@ -521,6 +522,9 @@ function openControl(): BrowserWindow {
       child.on('close', (e) => {
         if (!keepSettings || quitting || win.isDestroyed() || child.webContents.isCrashed()) return;
         e.preventDefault();
+        // see-through first: Windows draws a hidden window flying into a corner, as a minimized one
+        // (F1205-12: «йде в куток як ніби… згорнути застосунок»)
+        child.setOpacity(0);
         child.hide();
         void child.webContents
           .executeJavaScript("window.dispatchEvent(new Event('vo:settings-hidden'))")

@@ -40,6 +40,12 @@ function librarySongCounts(libraryPath: string): Map<string, number> | null {
   try {
     const cols = db.prepare('PRAGMA table_info(songs)').all() as { name: string }[];
     if (!cols.some((c) => c.name === 'bundle')) return null;
+    // a library built without the topics' and pairs' tables (a data pack's, 1.27.0-beta.1): written anew,
+    // so the bundles' topics and pairs show
+    const tables = db
+      .prepare("SELECT name FROM sqlite_master WHERE name IN ('song_topics', 'song_pairs')")
+      .all();
+    if (tables.length < 2) return null;
     const rows = db.prepare('SELECT bundle, COUNT(*) AS n FROM songs GROUP BY bundle').all() as {
       bundle: string | null;
       n: number;
