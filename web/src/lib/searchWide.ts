@@ -15,7 +15,7 @@ export type WideSearch = Awaited<ReturnType<typeof api.search>> & {
 export async function searchWide(
   q: string,
   ids: number[],
-  opts: { inOrder?: boolean; skip?: readonly string[] } = {},
+  opts: { inOrder?: boolean; skip?: readonly string[]; books?: readonly number[] } = {},
 ): Promise<WideSearch> {
   let res = await api.search(q, ids, opts);
   // no model: no words are understood anywhere (no vectors in one translation — another may have them)

@@ -2003,7 +2003,7 @@ export function createLibrary(db: SqlDriver, opts: LibraryOptions = {}) {
   async function search(
     query: string,
     translationIds: number[],
-    opts: { inOrder?: boolean; skip?: readonly string[] } = {},
+    opts: { inOrder?: boolean; skip?: readonly string[]; books?: readonly number[] } = {},
   ): Promise<SearchResponse> {
     const inOrder = !!opts.inOrder && orderMatters(query);
     // more places read when the order sifts them, so the ones in order past the first 300 aren't lost
@@ -2015,8 +2015,16 @@ export function createLibrary(db: SqlDriver, opts: LibraryOptions = {}) {
     const ids = translationIds.length ? translationIds : await translationsToSearch(opts.skip);
     if (ids.length === 0) return { kind: 'empty', results: [] };
 
+    // only these books (1.27.0-beta.3, F1205-14: «пошук… по певних книгах для дослідження»); a reference goes anyway
+    const books = (opts.books ?? []).filter((n) => Number.isInteger(n) && n > 0).slice(0, 100);
+    const inBooks = books.length ? ` AND v.book_number IN (${placeholders(books.length)})` : '';
     const meaning = MEANING_PREFIX.exec(query);
-    if (meaning) return searchByMeaning(query.slice(meaning[0].length).trim(), ids);
+    if (meaning) {
+      const found = await searchByMeaning(query.slice(meaning[0].length).trim(), ids);
+      return books.length
+        ? { ...found, results: found.results.filter((r) => books.includes(r.bookNumber)) }
+        : found;
+    }
 
     const ref = parseReference(query);
     if (ref) {
@@ -2047,10 +2055,10 @@ export function createLibrary(db: SqlDriver, opts: LibraryOptions = {}) {
            JOIN verses_fts f ON f.tsv @@ q
            JOIN verses v ON v.id = f.id
            JOIN books b ON b.translation_id = v.translation_id AND b.book_number = v.book_number
-           WHERE f.translation_id IN (${placeholders(ids.length)})
+           WHERE f.translation_id IN (${placeholders(ids.length)})${inBooks}
            ORDER BY ts_rank(f.tsv, q) DESC, f.id
            LIMIT ${limit}`,
-          [q, ...ids],
+          [q, ...ids, ...books],
         );
         return { kind: 'text', results: sift(rows).map(rowToResult) };
       } catch {
@@ -2075,10 +2083,10 @@ export function createLibrary(db: SqlDriver, opts: LibraryOptions = {}) {
            FROM verses_fts
            JOIN verses v ON v.id = verses_fts.rowid
            JOIN books b ON b.translation_id = v.translation_id AND b.book_number = v.book_number
-           WHERE verses_fts MATCH ?
+           WHERE verses_fts MATCH ?${inBooks}
            ORDER BY bm25(verses_fts, 1.0, 0.0)
            LIMIT ${limit}`,
-          [`{text_norm}: (${match}) AND {tr}: (${tr})`],
+          [`{text_norm}: (${match}) AND {tr}: (${tr})`, ...books],
         );
       } else if (segmented) {
         // Segmented index, but post-filtering is cheaper here (rare word, or most
@@ -2089,10 +2097,10 @@ export function createLibrary(db: SqlDriver, opts: LibraryOptions = {}) {
            FROM verses_fts
            JOIN verses v ON v.id = verses_fts.rowid
            JOIN books b ON b.translation_id = v.translation_id AND b.book_number = v.book_number
-           WHERE verses_fts MATCH ? AND v.translation_id IN (${placeholders(ids.length)})
+           WHERE verses_fts MATCH ? AND v.translation_id IN (${placeholders(ids.length)})${inBooks}
            ORDER BY bm25(verses_fts, 1.0, 0.0)
            LIMIT ${limit}`,
-          [`{text_norm}: (${match})`, ...ids],
+          [`{text_norm}: (${match})`, ...ids, ...books],
         );
       } else {
         // Older libraries: one shared index, filter by translation after matching.
@@ -2102,10 +2110,10 @@ export function createLibrary(db: SqlDriver, opts: LibraryOptions = {}) {
            FROM verses_fts
            JOIN verses v ON v.id = verses_fts.rowid
            JOIN books b ON b.translation_id = v.translation_id AND b.book_number = v.book_number
-           WHERE verses_fts MATCH ? AND v.translation_id IN (${placeholders(ids.length)})
+           WHERE verses_fts MATCH ? AND v.translation_id IN (${placeholders(ids.length)})${inBooks}
            ORDER BY rank
            LIMIT ${limit}`,
-          [match, ...ids],
+          [match, ...ids, ...books],
         );
       }
     } catch {

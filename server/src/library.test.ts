@@ -207,6 +207,16 @@ describe('library queries (shared, engine-agnostic)', () => {
     expect(ids(await lib.search('loved', [], { skip: ['XYZ', "O'K"] }))).toEqual([2]);
   });
 
+  it('only the books asked for (1.27.0-beta.3, F1205-14); a reference goes anyway', async () => {
+    const books = (r: Awaited<ReturnType<Library['search']>>) => [
+      ...new Set(r.results.map((x) => x.bookNumber)),
+    ];
+    expect(books(await lib.search('чотири', [1]))).toEqual(expect.arrayContaining([60, 290]));
+    expect(books(await lib.search('чотири', [1], { books: [290] }))).toEqual([290]);
+    expect(books(await lib.search('чотири', [1], { books: [470, 480, 490, 500] }))).toEqual([]);
+    expect(books(await lib.search('Ів 3:16', [1], { books: [290] }))).toEqual([500]);
+  });
+
   it('optional tables absent → empty, not an error', async () => {
     expect(await lib.getCrossrefs(500, 3, 16)).toEqual([]);
     expect(await lib.getChapterCrossrefs(500, 3)).toEqual([]); // no table: none, no error

@@ -431,6 +431,8 @@ export interface SearchPrefs {
   focusOnReturn: boolean;
   /** «По порядку» (1.23.0-beta.4, F1114-14): the words in the order typed; off by default, remembered */
   inOrder: boolean;
+  /** the rows found: the closest first, or in the Bible's order (1.27.0-beta.3, F1205-13: «врозкид а не в послідовному») */
+  order: 'match' | 'bible';
   /**
    * Where the field stands (1.8.12-beta.9, A1007-01 — the author's ask): in the header before
    * the modes (as before), after them, in the middle — or above the verses in «Біблія».
@@ -446,6 +448,7 @@ export const DEFAULT_SEARCH: SearchPrefs = {
   focusOnReturn: false,
   inOrder: false,
   place: 'start',
+  order: 'match',
 };
 export function sanitizeSearch(raw: unknown): SearchPrefs {
   const p = (raw && typeof raw === 'object' ? raw : {}) as Partial<SearchPrefs>;
@@ -454,6 +457,7 @@ export function sanitizeSearch(raw: unknown): SearchPrefs {
     dedupe: typeof p.dedupe === 'boolean' ? p.dedupe : DEFAULT_SEARCH.dedupe,
     focusOnReturn: p.focusOnReturn === true,
     inOrder: p.inOrder === true,
+    order: p.order === 'bible' ? 'bible' : 'match',
     place: SEARCH_PLACES.includes(p.place as SearchPlace) ? (p.place as SearchPlace) : 'start',
   };
 }

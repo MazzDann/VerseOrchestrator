@@ -2859,6 +2859,10 @@ app.get(
       await library().search(q, translations, {
         inOrder: req.query.order === '1',
         skip: skipAsked(req.query.skip) ?? operatorArchive().translations,
+        books: String(req.query.books ?? '')
+          .split(',')
+          .filter((x) => x !== '')
+          .map(Number),
       }),
     );
   }),
