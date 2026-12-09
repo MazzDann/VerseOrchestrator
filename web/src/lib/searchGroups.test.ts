@@ -48,6 +48,7 @@ describe('one search: one row per place (1.8.12-beta.4)', () => {
       dedupe: true,
       focusOnReturn: false,
       inOrder: false,
+      order: 'match',
       place: 'start',
     });
     expect(
@@ -57,6 +58,7 @@ describe('one search: one row per place (1.8.12-beta.4)', () => {
       dedupe: false,
       focusOnReturn: true,
       inOrder: false,
+      order: 'match',
       place: 'verses',
     });
     expect(sanitizeSearch({ inOrder: true }).inOrder).toBe(true); // «По порядку» (1.23.0-beta.4)
@@ -66,6 +68,7 @@ describe('one search: one row per place (1.8.12-beta.4)', () => {
       dedupe: true,
       focusOnReturn: false,
       inOrder: false,
+      order: 'match',
       place: 'start',
     });
   });
