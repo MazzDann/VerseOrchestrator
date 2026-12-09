@@ -3252,4 +3252,6 @@ export const EN: Record<string, string> = {
     'In another language: No. {number} {title} · {bundle}',
   'Іншою мовою: {bundle}': 'In another language: {bundle}',
   'Виберіть набір для пари': 'Choose a bundle to pair with',
+  'Оновлено до {version}: що нового': 'Updated to {version}: what’s new',
+  Зрозуміло: 'Got it',
 };

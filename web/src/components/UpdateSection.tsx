@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  Box,
   Anchor,
   Button,
   Group,
@@ -16,6 +17,7 @@ import { notifications } from '@mantine/notifications';
 import { api, type CodeState, type GitSync, type UpdateState } from '../api';
 import { useServer, NEEDS_SERVER, shownVersion } from '../serverStore';
 import { currentLocale, fmtDateTime, N_, tr, trn, useLang } from '../i18n';
+import { WhatsNewList } from './WhatsNew';
 import { usePlaylist, type SeqItem } from '../playlistStore';
 import {
   compareVersions,
@@ -272,6 +274,12 @@ export function UpdateSection() {
         {status}
       </Text>
       {!restarting && state?.lastUpdate && <LastUpdate last={state.lastUpdate} />}
+      {/* what came with it (1.27.0-beta.4): the release's own points, not only a link */}
+      {!restarting && state?.whatsNew?.length ? (
+        <Box mb={6}>
+          <WhatsNewList notes={state.whatsNew} max={20} />
+        </Box>
+      ) : null}
       {!restarting && state?.available && state.latest && (
         <Text size="xs" c="dimmed" mb={4}>
           <Anchor href={state.latest.url} target="_blank" rel="noreferrer" size="xs">

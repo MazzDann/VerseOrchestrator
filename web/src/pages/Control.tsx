@@ -77,6 +77,7 @@ import { standbyNotice } from './control/standby';
 import { usePanelResize } from './control/usePanelResize';
 import { openSettingsAt, useAppSettingsOpener } from './control/useAppSettingsOpener';
 import { UpdateNotice } from '../components/UpdateNotice';
+import { WhatsNewNotice } from '../components/WhatsNew';
 import { DisplayBack } from '../components/DisplayBack';
 import { openPresenter } from './control/outputWindows';
 import { usePlacesSlide } from './control/usePlacesSlide';
@@ -1697,6 +1698,8 @@ export function Control() {
               enabled={isLeader}
               openUpdates={() => openSettingsAt(setSettingsOpen, 'updates', 'vo-update-section')}
             />
+            {/* what came with the update, once after it (1.27.0-beta.4, F1205-04) */}
+            <WhatsNewNotice enabled={isLeader} />
             <HubBanners
               isLeader={isLeader}
               appOff={appOff}
