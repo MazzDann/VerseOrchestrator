@@ -361,7 +361,7 @@ ipcMain.on('vo-outputs-aside', (e) => {
   for (const w of outputs) {
     if (w.isDestroyed() || w.isMinimized() || setAside.has(w)) continue;
     // «Сцена» is the speaker's, not the hall's: it stays
-    if (/^/stage/.test(new URL(w.webContents.getURL() || 'about:blank').pathname)) continue;
+    if (new URL(w.webContents.getURL() || 'about:blank').pathname.startsWith('/stage')) continue;
     w.setAlwaysOnTop(false);
     w.setSkipTaskbar(false);
     if (process.platform === 'darwin') {
