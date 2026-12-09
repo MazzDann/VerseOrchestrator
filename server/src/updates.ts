@@ -51,6 +51,35 @@ export interface LatestRelease {
   asset: ReleaseAsset | null;
   /** the release's SHA256SUMS.txt */
   sums: string | null;
+  /** «Що нового» / «What's new» of its page (1.27.0-beta.4, F1205-04); empty when it has none */
+  notes?: ReleaseNotes;
+}
+
+/** A release's points, in both languages. */
+export interface ReleaseNotes {
+  uk: string[];
+  en: string[];
+}
+
+const UK_HEADING = /^#{2,4}\s*Що нового/i; // i18n-ignore: the release page's own heading
+
+/**
+ * The points of a release page (release-notes.mjs writes them from the tag): the bullets under «#### Що нового» and
+ * «#### What's new», up to the next heading or a line that isn't a bullet.
+ */
+export function releaseNotes(body: unknown): ReleaseNotes {
+  const out: ReleaseNotes = { uk: [], en: [] };
+  if (typeof body !== 'string') return out;
+  let into: string[] | null = null;
+  for (const raw of body.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (UK_HEADING.test(line)) into = out.uk;
+    else if (/^#{2,4}\s*What.s new/i.test(line)) into = out.en;
+    else if (/^#/.test(line)) into = null;
+    else if (into && /^[-*]\s+/.test(line)) into.push(line.replace(/^[-*]\s+/, '').slice(0, 400));
+    else if (into && line && into.length) into = null;
+  }
+  return { uk: out.uk.slice(0, 12), en: out.en.slice(0, 12) };
 }
 
 export interface UpdateState {
@@ -162,6 +191,7 @@ interface GitHubRelease {
   tag_name?: unknown;
   html_url?: unknown;
   published_at?: unknown;
+  body?: unknown;
   draft?: unknown;
   prerelease?: unknown;
   assets?: { name?: unknown; browser_download_url?: unknown; size?: unknown }[];
@@ -199,6 +229,7 @@ export function pickReleases(
           ? { name: assetName, url: a.browser_download_url, size: Number(a.size) || 0 }
           : null,
       sums: typeof sums?.browser_download_url === 'string' ? sums.browser_download_url : null,
+      notes: releaseNotes(r.body),
     });
   }
   return [...found.values()].sort((x, y) => compareVersions(y.version, x.version));

@@ -23,7 +23,7 @@ import {
   requireLocalControl,
   requireLocalOrRemote,
 } from './guards.js';
-import { UnreadableFile } from './jsonFile.js';
+import { readJson, UnreadableFile } from './jsonFile.js';
 import {
   announceShutdown,
   attachLiveHub,
@@ -79,7 +79,15 @@ import { createDocuments, openFolder } from './documents.js';
 import { readPdfs } from './pdfReader.js';
 import { dbFiles, diskParts, oldBackups, removeAll, sizeOf } from './diskSpace.js';
 import { createRebuildJob, type BuilderProcess } from './rebuildJob.js';
-import { OPEN_FRESH_MS, createUpdateChecker, isQuiet, pinForSwap, type Pin } from './updates.js';
+import {
+  OPEN_FRESH_MS,
+  compareVersions,
+  createUpdateChecker,
+  isQuiet,
+  pinForSwap,
+  type LatestRelease,
+  type Pin,
+} from './updates.js';
 import { readLayout } from './layout.js';
 import { youtubeTitle } from './youtube.js';
 import { createVideoDownloads } from './videoDownload.js';
@@ -673,6 +681,39 @@ function adoptPin(last: { ok: boolean; to: string; pin?: Pin | null } | null) {
     updateServerSettings({ updates: { pin: last.pin } });
 }
 
+/**
+ * What came with the versions after `from` up to this one (1.27.0-beta.4, F1205-04: «після оновлення… виводило довідку які баги
+ * виправлено і які функції додано»), newest first: the releases' own words, kept in data/whats-new.json when the
+ * download began (no network after the restart needed).
+ */
+const WHATS_NEW = path.join(dataDir, 'whats-new.json');
+type WhatsNew = { version: string; uk: string[]; en: string[] }[];
+function notesBetween(releases: LatestRelease[], from: string, to: string): WhatsNew {
+  return releases
+    .filter((r) => compareVersions(r.version, from) > 0 && compareVersions(r.version, to) <= 0)
+    .filter((r) => (r.notes?.uk.length ?? 0) + (r.notes?.en.length ?? 0) > 0)
+    .slice(0, 6)
+    .map((r) => ({ version: r.version, uk: r.notes!.uk, en: r.notes!.en }));
+}
+function keepWhatsNew(releases: LatestRelease[], to: string): void {
+  try {
+    fs.writeFileSync(WHATS_NEW, JSON.stringify(notesBetween(releases, appVersion, to)));
+  } catch {
+    /* the release page's link is there anyway */
+  }
+}
+function whatsNew(
+  last: { ok: boolean; from: string; to: string; kind?: string } | null,
+  releases: LatestRelease[],
+) {
+  if (!last?.ok || last.kind === 'rollback' || last.to !== appVersion) return null;
+  const kept = readJson<WhatsNew>(WHATS_NEW, []).filter(
+    (n) => compareVersions(n.version, last.from) > 0 && compareVersions(n.version, last.to) <= 0,
+  );
+  const found = kept.length ? kept : notesBetween(releases, last.from, last.to);
+  return found.length ? found : null;
+}
+
 async function updateAnswer(force: boolean, maxAge?: number) {
   const s = await updates.check(force, maxAge);
   const lastUpdate = installer?.lastSwap(appVersion) ?? null;
@@ -709,6 +750,8 @@ async function updateAnswer(force: boolean, maxAge?: number) {
       !!installer &&
       isQuiet(getServerSettings().updates.pin, appVersion, s.latest?.version ?? null),
     lastUpdate,
+    // what came with it (1.27.0-beta.4)
+    whatsNew: whatsNew(lastUpdate, releases),
     // what the last update left behind, to go back to (1.4.0)
     previous,
     // …and whether it can come back here by itself (1.4.0 or later) or only by an update (1.4.1)
@@ -803,6 +846,7 @@ app.post(
         N_('З версій, старіших за 1.8.8, на Windows не вдається оновитися назад'),
       );
     // the newest now: what a pick of another version is chosen over (1.6.3)
+    keepWhatsNew(s.releases, release.version);
     installer.start(release, s.latest?.version ?? null);
     res.status(202).json(await updateAnswer(false));
   }),

@@ -591,6 +591,10 @@ const UpdateStateSchema = z.object({
     })
     .nullable()
     .optional(),
+  /** what came with the versions the last update brought (1.27.0-beta.4), newest first */
+  whatsNew: z
+    .array(z.object({ version: z.string(), uk: z.array(z.string()), en: z.array(z.string()) }))
+    .nullish(),
   /** the version the last update left behind, to go back to (1.4.0) */
   previous: z.string().nullish(),
   /** …and whether it has «Повернути версію» of its own (1.4.0 or later; 1.4.1) */
