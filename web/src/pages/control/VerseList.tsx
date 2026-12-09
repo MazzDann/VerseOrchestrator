@@ -213,7 +213,8 @@ export function VerseList({
     };
     const move = (e: PointerEvent) => {
       const box = drag.current && verseViewport.current?.getBoundingClientRect();
-      if (!box) return;
+      // released where no pointerup came (outside the window): nothing is carried any more
+      if (!box || !(e.buttons & 1)) return light(null);
       light(dropAt(e));
       // over the preview: the list stays as it is
       if (lit) {
@@ -257,6 +258,7 @@ export function VerseList({
       window.removeEventListener('pointercancel', cancel);
       window.removeEventListener('blur', cancel);
       cancelAnimationFrame(frame);
+      light(null);
     };
   }, [verseViewport]);
   return (

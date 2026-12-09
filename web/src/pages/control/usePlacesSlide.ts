@@ -197,21 +197,31 @@ export function usePlacesSlide({
    */
   const ownPreview = useRef<Slide | null>(null);
   const turn = useRef(0);
+  const dropOwnPreview = () => {
+    const own = ownPreview.current;
+    ownPreview.current = null;
+    if (own) setPreviewOverride((cur) => (cur === own ? null : cur));
+  };
   const previewGathered = (list: Place[]) => {
     const mine = ++turn.current;
-    if (!list.length) {
-      const own = ownPreview.current;
-      ownPreview.current = null;
-      if (own) setPreviewOverride((cur) => (cur === own ? null : cur));
-      return;
-    }
+    if (!list.length) return dropOwnPreview();
+    // a window on standby shows nothing it could not put on screen
+    if (!leaderRef.current) return;
     void build(list).then((slide) => {
-      if (!slide || mine !== turn.current) return;
+      if (mine !== turn.current) return;
+      // a place no ticked translation has: no slide — not the last one, with a place taken out still in it
+      if (!slide) return dropOwnPreview();
+      const own = ownPreview.current;
       ownPreview.current = slide;
-      setPreviewOverride(slide);
+      // never over another preview (a song, a picture) put there meanwhile
+      setPreviewOverride((cur) => (cur === null || cur === own ? slide : cur));
     });
   };
+  // the list as it is now: two quick drops (or two ×) before a render must both count
+  const current = useRef<Place[]>([]);
+  current.current = gathered;
   const setList = (next: Place[]) => {
+    current.current = next;
     setGathered(next);
     previewGathered(next);
   };
@@ -219,7 +229,7 @@ export function usePlacesSlide({
   /** «На слайд»: the selected verses gathered for one slide. */
   const gather = (p: Place) => {
     if (!p.verses.length) return;
-    setList(addPlace(gathered, p));
+    setList(addPlace(current.current, p));
   };
 
   /** «Показати»: the gathered places on one slide, then the gathering starts afresh. */
@@ -233,6 +243,7 @@ export function usePlacesSlide({
     if (show(slide, gathered)) {
       ownPreview.current = null;
       turn.current++;
+      current.current = [];
       setGathered([]);
     }
   };
@@ -243,7 +254,7 @@ export function usePlacesSlide({
     showGathered,
     clearGathered: () => setList([]),
     /** one place out of the gathered (its ×) */
-    dropGathered: (i: number) => setList(gathered.filter((_, j) => j !== i)),
+    dropGathered: (i: number) => setList(current.current.filter((_, j) => j !== i)),
     showTyped,
     addTyped,
   };
