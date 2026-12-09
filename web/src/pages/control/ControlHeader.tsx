@@ -23,6 +23,7 @@ import {
   IconMusic,
   IconQrcode,
   IconScreenShare,
+  IconScreenShareOff,
   IconSearch,
   IconStack2,
   IconSun,
@@ -47,12 +48,13 @@ import { type TrackedOutput } from '../../lib/outputs';
 import { docsUrl } from '../../lib/docs';
 import { unseenCount, useNoticeHistory } from '../../lib/noticeHistory';
 import { NoticeHistoryPopover } from '../../components/NoticeHistory';
+import { notifications } from '@mantine/notifications';
 import { tr, trn, useLang } from '../../i18n';
 import { openPresenter, openStage } from './outputWindows';
 import { SearchField } from './SearchField';
 import { openSettingsAt } from './useAppSettingsOpener';
 import { BackgroundWork } from '../../components/BackgroundWork';
-import { inDesktop, settingsWindowOn } from '../../lib/desktop';
+import { inDesktop, settingsWindowOn, desktopOutputsAside } from '../../lib/desktop';
 import { LiveZone, type LiveZoneProps } from './LiveZone';
 
 type Toggle = Dispatch<SetStateAction<boolean>>;
@@ -269,6 +271,22 @@ export function ControlHeader({
     icon: <IconScreenShare size={18} stroke={1.5} />,
     onClick: () => void openPresenter(),
   };
+  // «Звільнити екран» (1.27.0-beta.7, F1205-02): only the app can move its windows aside
+  const asideTool: ToolProps = {
+    label: tr('Звільнити екран'),
+    hint: tr(
+      'Вікна показу відступають, щоб на екрані показу було видно іншу програму — плеєр на весь екран. Повертаються з наступним слайдом чи кнопкою «Вікно показу».',
+    ),
+    icon: <IconScreenShareOff size={18} stroke={1.5} />,
+    onClick: () => {
+      if (!desktopOutputsAside())
+        notifications.show({
+          message: tr('Це вміє застосунок, не браузер'),
+          color: 'gray',
+          autoClose: 2500,
+        });
+    },
+  };
   const stageTool: ToolProps = {
     label: tr('Сцена'),
     hint: tr('Монітор доповідача: зараз, далі, годинник'),
@@ -376,14 +394,27 @@ export function ControlHeader({
     sources: { label: tr('Режим'), tools: modeTools },
     windows: {
       label: tr('Вікна'),
-      tools: [presenterTool, stageTool, outputsTool, viewersTool, remoteTool],
+      tools: [
+        presenterTool,
+        ...(inDesktop() ? [asideTool] : []),
+        stageTool,
+        outputsTool,
+        viewersTool,
+        remoteTool,
+      ],
     },
     app: {
       label: tr('Застосунок'),
       tools: [settingsTool, noticesTool, helpTool, themeTool, ...(asideToggle ? [panelTool] : [])],
     },
   };
-  const hiddenWindows = [stageTool, outputsTool, viewersTool, remoteTool];
+  const hiddenWindows = [
+    ...(inDesktop() ? [asideTool] : []),
+    stageTool,
+    outputsTool,
+    viewersTool,
+    remoteTool,
+  ];
   const hiddenApp = [helpTool, themeTool];
   const moreSections = [
     ...fold.folded.map((zone) => zoneTools[zone]),
