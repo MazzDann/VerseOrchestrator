@@ -338,9 +338,13 @@ ipcMain.on('vo-output-yield', (e, on: unknown) => {
   const w = BrowserWindow.fromWebContents(e.sender);
   if (!w || !outputs.has(w) || !fullscreenOutputs.has(w)) return;
   const yielding = on === true;
+  if (yielding) yieldingOutputs.add(w);
+  else yieldingOutputs.delete(w);
   w.setAlwaysOnTop(!yielding);
   w.setSkipTaskbar(!yielding && !w.isMinimized());
 });
+/** the outputs that gave way to a video's own player (vo-output-yield): a restore leaves them so */
+const yieldingOutputs = new WeakSet<BrowserWindow>();
 
 // F1107-03 (users, 2026-11-07): a full-screen output is out of the taskbar, so once minimized (Win+D,
 // Win+M, Win+↓) it had no button to come back from — «треба закрити й відкрити». Minimized, it gets
@@ -356,6 +360,8 @@ ipcMain.on('vo-outputs-aside', (e) => {
   if (!control || e.sender !== control.webContents) return;
   for (const w of outputs) {
     if (w.isDestroyed() || w.isMinimized() || setAside.has(w)) continue;
+    // «Сцена» is the speaker's, not the hall's: it stays
+    if (/^/stage/.test(new URL(w.webContents.getURL() || 'about:blank').pathname)) continue;
     w.setAlwaysOnTop(false);
     w.setSkipTaskbar(false);
     if (process.platform === 'darwin') {
@@ -375,7 +381,7 @@ ipcMain.on('vo-output-restore', (e, asked: unknown) => {
   w.showInactive();
   if (w.isMinimized()) w.restore();
   // a full-screen output is above all again, out of the taskbar (it let go of both for «Звільнити екран»)
-  if (fullscreenOutputs.has(w)) {
+  if (fullscreenOutputs.has(w) && !yieldingOutputs.has(w)) {
     w.setAlwaysOnTop(true);
     w.setSkipTaskbar(true);
   }
