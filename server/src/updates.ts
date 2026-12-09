@@ -73,13 +73,19 @@ export function releaseNotes(body: unknown): ReleaseNotes {
   let into: string[] | null = null;
   for (const raw of body.split(/\r?\n/)) {
     const line = raw.trim();
+    const indented = /^\s/.test(raw);
     if (UK_HEADING.test(line)) into = out.uk;
     else if (/^#{2,4}\s*What.s new/i.test(line)) into = out.en;
     else if (/^#/.test(line)) into = null;
-    else if (into && /^[-*]\s+/.test(line)) into.push(line.replace(/^[-*]\s+/, '').slice(0, 400));
+    else if (into && /^[-*]\s+/.test(line) && !indented) into.push(line.replace(/^[-*]\s+/, ''));
+    // a point that goes on, or a point under it: the same point
+    else if (into?.length && line && indented)
+      into[into.length - 1] += ` ${line.replace(/^[-*]\s+/, '— ')}`;
     else if (into && line && into.length) into = null;
   }
-  return { uk: out.uk.slice(0, 12), en: out.en.slice(0, 12) };
+  const cut = (xs: string[]) =>
+    xs.slice(0, 12).map((x) => (x.length > 240 ? `${x.slice(0, 239)}…` : x));
+  return { uk: cut(out.uk), en: cut(out.en) };
 }
 
 export interface UpdateState {

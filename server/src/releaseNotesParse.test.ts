@@ -25,6 +25,17 @@ describe('a release page’s points (1.27.0-beta.4, F1205-04)', () => {
       uk: ['Приспів більше не дрібніший.', 'Переклади за назвою.'],
       en: ['The chorus is no longer smaller.', 'Translations by name.'],
     });
+    expect(
+      releaseNotes(
+        [
+          '#### Що нового',
+          '- Перший пункт,',
+          '  що йде далі.',
+          '  - і вкладений.',
+          '- Другий.',
+        ].join('\n'),
+      ).uk,
+    ).toEqual(['Перший пункт, що йде далі. — і вкладений.', 'Другий.']);
     expect(releaseNotes(undefined)).toEqual({ uk: [], en: [] });
     expect(releaseNotes('just words')).toEqual({ uk: [], en: [] });
   });

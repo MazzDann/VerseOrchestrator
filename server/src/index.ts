@@ -689,8 +689,12 @@ function adoptPin(last: { ok: boolean; to: string; pin?: Pin | null } | null) {
 const WHATS_NEW = path.join(dataDir, 'whats-new.json');
 type WhatsNew = { version: string; uk: string[]; en: string[] }[];
 function notesBetween(releases: LatestRelease[], from: string, to: string): WhatsNew {
+  // a stable release gathers its betas: its own points, not theirs again
+  const stable = !to.includes('-');
+  const line = (v: string) => v.split('-')[0];
   return releases
     .filter((r) => compareVersions(r.version, from) > 0 && compareVersions(r.version, to) <= 0)
+    .filter((r) => !(stable && r.version !== to && line(r.version) === to))
     .filter((r) => (r.notes?.uk.length ?? 0) + (r.notes?.en.length ?? 0) > 0)
     .slice(0, 6)
     .map((r) => ({ version: r.version, uk: r.notes!.uk, en: r.notes!.en }));
@@ -710,7 +714,10 @@ function whatsNew(
   const kept = readJson<WhatsNew>(WHATS_NEW, []).filter(
     (n) => compareVersions(n.version, last.from) > 0 && compareVersions(n.version, last.to) <= 0,
   );
-  const found = kept.length ? kept : notesBetween(releases, last.from, last.to);
+  // kept for another download (one picked in the dropdown after): the release list again
+  const found = kept.some((n) => n.version === last.to)
+    ? kept
+    : notesBetween(releases, last.from, last.to);
   return found.length ? found : null;
 }
 
@@ -726,6 +733,8 @@ async function updateAnswer(force: boolean, maxAge?: number) {
     install = { ...install, phase: 'ready', version: ready };
   const previous = installer?.previousVersion() ?? null;
   const { releases, ...rest } = s;
+  // the notes go out once, as whatsNew: not with the newest release too
+  if (rest.latest?.notes) rest.latest = { ...rest.latest, notes: undefined };
   return {
     ...rest,
     // the dropdown (1.6.2): what each release would be here — its size, whether it can be
@@ -846,8 +855,9 @@ app.post(
         N_('З версій, старіших за 1.8.8, на Windows не вдається оновитися назад'),
       );
     // the newest now: what a pick of another version is chosen over (1.6.3)
-    keepWhatsNew(s.releases, release.version);
-    installer.start(release, s.latest?.version ?? null);
+    // kept once the download is under way: a refused one leaves the last one's notes
+    if (installer.start(release, s.latest?.version ?? null))
+      keepWhatsNew(s.releases, release.version);
     res.status(202).json(await updateAnswer(false));
   }),
 );

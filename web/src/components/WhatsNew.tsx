@@ -44,6 +44,8 @@ export function WhatsNewList({ notes, max = 8 }: { notes: Notes; max?: number })
 }
 
 const NOTICE_ID = 'vo-whats-new';
+/** this run's own memory too: a window with no storage says it once per start, not at every poll */
+let shownFor: string | null = null;
 const SEEN_KEY = 'vo:whatsNewSeen';
 const seen = (): string | null => {
   try {
@@ -72,8 +74,11 @@ export function WhatsNewNotice({ enabled }: { enabled: boolean }) {
     const last = state?.lastUpdate;
     const notes = state?.whatsNew;
     if (!enabled || !last?.ok || last.kind === 'rollback' || !notes?.length) return;
-    if (last.to !== state?.current || seen() === last.to) return;
-    markSeen(last.to);
+    // this update, not its version: A → B, back, and B again says it again
+    const key = `${last.to}@${last.at}`;
+    if (last.to !== state?.current || seen() === key || shownFor === key) return;
+    shownFor = key;
+    markSeen(key);
     notifications.show({
       id: NOTICE_ID,
       autoClose: false,
