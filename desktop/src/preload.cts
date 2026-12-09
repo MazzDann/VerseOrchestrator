@@ -21,6 +21,10 @@ contextBridge.exposeInMainWorld('voDesktop', {
   outputRestore: (asked?: boolean): void => {
     ipcRenderer.send('vo-output-restore', asked);
   },
+  // 1.27.0-beta.7 (F1205-02): «Звільнити екран» — the control window asks every output to get out of the way
+  outputsAside: (): void => {
+    ipcRenderer.send('vo-outputs-aside');
+  },
   // 1.26.0-beta.1: the settings window is hidden at its close, not gone — shown again at a place
   ...(process.argv.includes('--vo-keeps-settings')
     ? {
