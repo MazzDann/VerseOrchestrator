@@ -114,7 +114,8 @@ export function ChapterBar({
   };
   // room beside the name: the row's width less the name, the field and the tools, at least a few rows' worth of chapters
   const { ref: rowRef, width: rowWidth } = useElementSize();
-  const inline = placement === 'beside' && chapters.length > 0 && rowWidth - 240 - 64 - 340 >= 460;
+  const withName = placement === 'withName';
+  const inline = withName && chapters.length > 0 && rowWidth - 240 - 64 - 340 >= 460;
   const field =
     placement === 'off' ? null : (
       <Tooltip
@@ -215,8 +216,8 @@ export function ChapterBar({
           px={inline ? 0 : 'md'}
           pb={inline ? 0 : 'xs'}
         >
-          {/* not beside the chapters: the field goes up, beside the book's name (the author, 2026-12-09) */}
-          {inline && field}
+          {/* «У рядку книги» not beside the chapters: the field is up, by the book's name (the author, 2026-12-09) */}
+          {(inline || !withName) && field}
           {grid}
         </Group>
       );
@@ -227,7 +228,7 @@ export function ChapterBar({
         ref={rowRef}
         // beside the book's name when there is room for the chapters (the author 2026-12-09: «місце після назви глави
         // виглядає пустим»); else the book's tools follow its name and the chapters keep a row of their own, full width
-        justify={inline ? 'space-between' : 'flex-start'}
+        justify={inline || !withName ? 'space-between' : 'flex-start'}
         px="md"
         pt="xs"
         pb={inline ? 'xs' : 4}
@@ -238,7 +239,7 @@ export function ChapterBar({
         <Text fw={600} size="md" truncate maw={240} style={{ flexShrink: 0, lineHeight: '30px' }}>
           {currentBook ? `${currentBook.longName} ${chapter ?? ''}` : tr('Оберіть книгу')}
         </Text>
-        {inline ? chapterRow : placement === 'beside' && chapters.length > 0 && field}
+        {inline ? chapterRow : withName && chapters.length > 0 && field}
         <Group gap={6} wrap="nowrap" style={{ flexShrink: 0, minHeight: 30 }}>
           <Tooltip label={tr('Що зараз на екрані показу')}>
             <Badge

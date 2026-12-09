@@ -198,12 +198,16 @@ const keptVerses = (v: unknown): number[] | undefined =>
 
 export type PanelPlacement = 'aside' | 'bottom';
 
-/** Where the «Вірш» field sits by the chapter grid (1.21.0-beta.2, users' F1024-03): beside it, below it, or hidden. */
-export type VerseFieldPlacement = 'beside' | 'below' | 'off';
+/**
+ * Where the «Вірш» field sits by the chapter grid (1.21.0-beta.2, users' F1024-03): beside it, below it, or hidden; «withName»
+ * (1.27.0-beta.7, the author's choice — the old «beside» kept as it was): in the book's name's row, and the chapters beside the
+ * name too where there is room.
+ */
+export type VerseFieldPlacement = 'beside' | 'withName' | 'below' | 'off';
 /** The chapter buttons' size (1.21.0-beta.2, users' F1024-04): small fits more of a long book. */
 export type ChapterSize = 'sm' | 'md' | 'lg';
 const asVerseField = (v: unknown): VerseFieldPlacement =>
-  v === 'below' || v === 'off' ? v : 'beside';
+  v === 'below' || v === 'off' || v === 'withName' ? v : 'beside';
 const asChapterSize = (v: unknown): ChapterSize => (v === 'sm' || v === 'lg' ? v : 'md');
 
 /** A free-text slide (announcement / note / any custom text), kept in a recents list. */
