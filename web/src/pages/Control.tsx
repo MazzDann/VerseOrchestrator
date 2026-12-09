@@ -1744,6 +1744,7 @@ export function Control() {
               dedupe={searchPrefs.dedupe}
               onEnter={(q, opts) => void goToOrPlaces(q, opts)}
               onDone={clearSearch}
+              bookNumber={bookNumber}
             />
             {/* the modes (1.8.12-beta.7): «Презентації» and «Медіа» take the centre, the Bible's chapter bar
                 and verses stay mounted underneath (their scroll and measures kept) */}

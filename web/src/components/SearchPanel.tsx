@@ -22,6 +22,8 @@ import {
   Button,
   Switch,
   Tooltip,
+  Select,
+  MultiSelect,
 } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { useDocOpen } from '../lib/documents';
@@ -98,6 +100,27 @@ interface Props {
   onEnter: (q: string, opts: { show: boolean }) => void;
   /** a pick or a jump: the query goes, the scope is the settings' again */
   onDone: () => void;
+  /** the open book («Ця книга») */
+  bookNumber: number | null;
+}
+
+type Where = 'all' | 'ot' | 'nt' | 'gospels' | 'book' | 'chosen';
+const WHERE: { id: Where; label: string }[] = [
+  { id: 'all', label: N_('Уся Біблія') },
+  { id: 'ot', label: N_('Старий Заповіт') },
+  { id: 'nt', label: N_('Новий Заповіт') },
+  { id: 'gospels', label: N_('Євангелія') },
+  { id: 'book', label: N_('Ця книга') },
+  { id: 'chosen', label: N_('Вибрані книги…') },
+];
+/** MyBible's book numbers: the Old Testament (with its other books) below 470, Matthew…John 470–500. */
+function booksOf(where: Where, book: number | null, chosen: number[]): [number, number][] {
+  if (where === 'ot') return [[1, 469]];
+  if (where === 'nt') return [[470, 999]];
+  if (where === 'gospels') return [[470, 500]];
+  if (where === 'book') return book != null ? [[book, book]] : [];
+  if (where === 'chosen') return chosen.map((n) => [n, n]);
+  return [];
 }
 
 /**
@@ -122,6 +145,7 @@ export function SearchPanel({
   dedupe,
   onEnter,
   onDone,
+  bookNumber,
 }: Props) {
   useLang();
   const [debounced] = useDebouncedValue(query, 200);
@@ -134,10 +158,28 @@ export function SearchPanel({
   const inOrder = useSettings((s) => s.search.inOrder);
   const setSearchPrefs = useSettings((s) => s.setSearch);
   const archived = useSettings((s) => s.archivedTranslations);
+  const order = useSettings((s) => s.search.order);
+  /** where to look (F1205-14): for this search only — a narrowed search must not stay so unnoticed */
+  const [where, setWhere] = useState<Where>('all');
+  const [chosenBooks, setChosenBooks] = useState<string[]>([]);
+  // closed, or «Ця книга» with no book open: the whole Bible again, said so by the control
+  useEffect(() => {
+    if (!open || (where === 'book' && bookNumber == null)) setWhere('all');
+  }, [open, where, bookNumber]);
+  const bookList = useQuery({
+    queryKey: ['books', primaryId],
+    queryFn: () => api.books(primaryId!),
+    enabled: open && primaryId != null && (where === 'chosen' || where === 'book'),
+  });
+  const books = useMemo(
+    () => booksOf(where, bookNumber, chosenBooks.map(Number)),
+    [where, bookNumber, chosenBooks],
+  );
   const { data, isFetching, error, refetch } = useQuery({
-    queryKey: ['search', debounced, scope, primaryId, inOrder, archived],
+    queryKey: ['search', debounced, scope, primaryId, inOrder, archived, books],
     // nothing in the main translation: the others (the author's call), then the archived
-    queryFn: () => searchWide(debounced, current ? [primaryId] : [], { inOrder, skip: archived }),
+    queryFn: () =>
+      searchWide(debounced, current ? [primaryId] : [], { inOrder, skip: archived, books }),
     // «Ів 3:16; Рим 5:8» (1.23.0-beta.7, F1114-07): no search — Enter puts the places on one slide
     enabled: open && debounced.trim().length >= 2 && !splitPlaces(debounced),
   });
@@ -158,9 +200,20 @@ export function SearchPanel({
   const grouped = useSearchRows(data?.results, primaryId, dedupe);
   // the translations' names worked out once per result list: fresh arrays each render made every
   // memoized row render again on each highlight move (review; the 0.6.5 rule)
+  // in the Bible's order (F1205-13): book, chapter, verse — words only; a reference is in order already
+  const ordered = useMemo(
+    () =>
+      order === 'bible' && data?.kind !== 'reference'
+        ? [...grouped].sort(
+            (a, b) =>
+              a.r.bookNumber - b.r.bookNumber || a.r.chapter - b.r.chapter || a.r.verse - b.r.verse,
+          )
+        : grouped,
+    [grouped, order, data?.kind],
+  );
   const rows = useMemo(
     () =>
-      grouped.slice(0, 80).map((row) => {
+      ordered.slice(0, 80).map((row) => {
         // all of them named (F1114-16: «+1 … то най буде перелік»), each opens the place in that
         // translation (F1114-17); the main one's own name only says which it is
         const also = row.alsoHits
@@ -182,7 +235,7 @@ export function SearchPanel({
             : null,
         };
       }),
-    [grouped, primaryId, abbr],
+    [ordered, primaryId, abbr],
   );
   const suggestions = data?.suggestions ?? [];
   // Words to highlight in text results (strip operators/quotes; ≥2 chars).
@@ -345,6 +398,51 @@ export function SearchPanel({
         >
           <IconX size={18} />
         </ActionIcon>
+      </Group>
+      <Group gap="xs" mt={6} wrap="wrap">
+        <Select
+          size="xs"
+          w={170}
+          aria-label={tr('Де шукати')}
+          data={WHERE.map((w) => ({ value: w.id, label: tr(w.label) })).filter(
+            (w) => w.value !== 'book' || bookNumber != null,
+          )}
+          value={where}
+          onChange={(v) => setWhere((v as Where) ?? 'all')}
+          allowDeselect={false}
+          comboboxProps={{ withinPortal: true }}
+        />
+        {where === 'chosen' && (
+          <MultiSelect
+            size="xs"
+            flex={1}
+            miw={200}
+            aria-label={tr('Книги')}
+            placeholder={chosenBooks.length ? undefined : tr('Виберіть книги')}
+            data={(bookList.data ?? []).map((b) => ({
+              value: String(b.bookNumber),
+              label: b.longName,
+            }))}
+            value={chosenBooks}
+            onChange={setChosenBooks}
+            searchable
+            clearable
+            comboboxProps={{ withinPortal: true }}
+          />
+        )}
+        {data?.kind !== 'reference' && (
+          <SegmentedControl
+            size="xs"
+            ml="auto"
+            aria-label={tr('Порядок знайденого')}
+            value={order}
+            onChange={(v) => setSearchPrefs({ order: v as 'match' | 'bible' })}
+            data={[
+              { label: tr('За збігом'), value: 'match' },
+              { label: tr('За Біблією'), value: 'bible' },
+            ]}
+          />
+        )}
       </Group>
       {data?.fallback && (
         <Text size="xs" c="dimmed" mt={6}>
