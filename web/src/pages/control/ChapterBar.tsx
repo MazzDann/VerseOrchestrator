@@ -115,62 +115,60 @@ export function ChapterBar({
   // room beside the name: the row's width less the name, the field and the tools, at least a few rows' worth of chapters
   const { ref: rowRef, width: rowWidth } = useElementSize();
   const inline = placement === 'beside' && chapters.length > 0 && rowWidth - 240 - 64 - 340 >= 460;
+  const field =
+    placement === 'off' ? null : (
+      <Tooltip
+        label={tr(
+          'Вірш цього розділу, як-от 16 чи 16-18. Вибирається сам; ↑/↓ — гортати, Enter — вибрати й далі, Ctrl+Enter — і на екран',
+        )}
+        multiline
+        w={240}
+        withArrow
+        openDelay={400}
+      >
+        <TextInput
+          size="xs"
+          w={64}
+          placeholder={tr('Вірш')}
+          aria-label={tr('Вірш у розділі')}
+          value={verse}
+          onChange={(e) => {
+            const v = e.currentTarget.value;
+            setVerse(v);
+            clearPending();
+            const q = v.trim();
+            // select as you type (into the preview, quietly) so ↑/↓ can step right away
+            if (q) debounce.current = setTimeout(() => void jumpVerse(q, false, true), 350);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape' && verse) {
+              e.preventDefault();
+              e.stopPropagation();
+              clearPending();
+              setVerse('');
+              return;
+            }
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+              // step the selection without leaving the field (F1024-01); holding repeats
+              e.preventDefault();
+              e.stopPropagation();
+              stepVerse(e.key === 'ArrowDown' ? 1 : -1);
+              return;
+            }
+            if (e.key !== 'Enter' || !verse.trim()) return;
+            // the field's own Enter: not «На екран»'s ⌘↩ / the window's keys as well
+            e.preventDefault();
+            e.stopPropagation();
+            if (e.repeat) return;
+            clearPending();
+            void jumpVerse(verse.trim(), e.ctrlKey || e.metaKey).then((ok) => ok && setVerse(''));
+          }}
+        />
+      </Tooltip>
+    );
   const chapterRow =
     chapters.length > 0 &&
     (() => {
-      const field =
-        placement === 'off' ? null : (
-          <Tooltip
-            label={tr(
-              'Вірш цього розділу, як-от 16 чи 16-18. Вибирається сам; ↑/↓ — гортати, Enter — вибрати й далі, Ctrl+Enter — і на екран',
-            )}
-            multiline
-            w={240}
-            withArrow
-            openDelay={400}
-          >
-            <TextInput
-              size="xs"
-              w={64}
-              placeholder={tr('Вірш')}
-              aria-label={tr('Вірш у розділі')}
-              value={verse}
-              onChange={(e) => {
-                const v = e.currentTarget.value;
-                setVerse(v);
-                clearPending();
-                const q = v.trim();
-                // select as you type (into the preview, quietly) so ↑/↓ can step right away
-                if (q) debounce.current = setTimeout(() => void jumpVerse(q, false, true), 350);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Escape' && verse) {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  clearPending();
-                  setVerse('');
-                  return;
-                }
-                if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-                  // step the selection without leaving the field (F1024-01); holding repeats
-                  e.preventDefault();
-                  e.stopPropagation();
-                  stepVerse(e.key === 'ArrowDown' ? 1 : -1);
-                  return;
-                }
-                if (e.key !== 'Enter' || !verse.trim()) return;
-                // the field's own Enter: not «На екран»'s ⌘↩ / the window's keys as well
-                e.preventDefault();
-                e.stopPropagation();
-                if (e.repeat) return;
-                clearPending();
-                void jumpVerse(verse.trim(), e.ctrlKey || e.metaKey).then(
-                  (ok) => ok && setVerse(''),
-                );
-              }}
-            />
-          </Tooltip>
-        );
       const grid = (
         <ScrollArea.Autosize
           mah={64}
@@ -217,7 +215,8 @@ export function ChapterBar({
           px={inline ? 0 : 'md'}
           pb={inline ? 0 : 'xs'}
         >
-          {field}
+          {/* not beside the chapters: the field goes up, beside the book's name (the author, 2026-12-09) */}
+          {inline && field}
           {grid}
         </Group>
       );
@@ -239,7 +238,7 @@ export function ChapterBar({
         <Text fw={600} size="md" truncate maw={240} style={{ flexShrink: 0, lineHeight: '30px' }}>
           {currentBook ? `${currentBook.longName} ${chapter ?? ''}` : tr('Оберіть книгу')}
         </Text>
-        {inline && chapterRow}
+        {inline ? chapterRow : placement === 'beside' && chapters.length > 0 && field}
         <Group gap={6} wrap="nowrap" style={{ flexShrink: 0, minHeight: 30 }}>
           <Tooltip label={tr('Що зараз на екрані показу')}>
             <Badge
