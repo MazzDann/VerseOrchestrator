@@ -38,7 +38,10 @@ export function VerseList({
   primaryId,
   jumpTo,
   setConcordanceStrong,
+  onDropOnSlide,
 }: {
+  /** verses dragged onto the preview (1.27.0-beta.5, F1205-06): they go on the slide being made */
+  onDropOnSlide?: (verses: number[]) => void;
   panelPlacement: PanelPlacement;
   verseViewport: RefObject<HTMLDivElement>;
   primaryVerses: Verse[];
@@ -176,8 +179,8 @@ export function VerseList({
     );
     to?.focus({ preventScroll: true });
   }, [selectedVerses, verseViewport]);
-  const latest = useRef({ pickRange, primaryVerses, dragTo });
-  latest.current = { pickRange, primaryVerses, dragTo };
+  const latest = useRef({ pickRange, primaryVerses, dragTo, onDropOnSlide });
+  latest.current = { pickRange, primaryVerses, dragTo, onDropOnSlide };
   useEffect(() => {
     let edge = 0;
     let frame = 0;
@@ -194,26 +197,56 @@ export function VerseList({
       if (row) latest.current.dragTo(Number(row.dataset.verse));
       frame = requestAnimationFrame(roll);
     };
+    /** the preview under the pointer, lit while verses are carried over it */
+    const dropAt = (e: PointerEvent): HTMLElement | null =>
+      latest.current.onDropOnSlide
+        ? (document
+            .elementFromPoint(e.clientX, e.clientY)
+            ?.closest<HTMLElement>('[data-slide-drop]') ?? null)
+        : null;
+    let lit: HTMLElement | null = null;
+    const light = (el: HTMLElement | null) => {
+      if (lit === el) return;
+      lit?.removeAttribute('data-drop-over');
+      el?.setAttribute('data-drop-over', 'true');
+      lit = el;
+    };
     const move = (e: PointerEvent) => {
       const box = drag.current && verseViewport.current?.getBoundingClientRect();
-      if (!box) return;
+      // released where no pointerup came (outside the window): nothing is carried any more
+      if (!box || !(e.buttons & 1)) return light(null);
+      light(dropAt(e));
+      // over the preview: the list stays as it is
+      if (lit) {
+        edge = 0;
+        return;
+      }
       at = { x: Math.min(Math.max(e.clientX, box.left + 4), box.right - 4), y: e.clientY };
       edge = e.clientY < box.top + 28 ? -8 : e.clientY > box.bottom - 28 ? 8 : 0;
       if (edge && !frame) frame = requestAnimationFrame(roll);
     };
-    const stop = (pick: boolean) => {
+    const stop = (pick: boolean, e?: PointerEvent) => {
       const d = drag.current;
       drag.current = null;
       edge = 0;
+      const over = e ? dropAt(e) : null;
+      light(null);
       if (!d) return;
       setDragged(null);
+      // released on the preview: the verses dragged (or the one) go on the slide being made
+      if (pick && over) {
+        const [a, b] = d.from < d.to ? [d.from, d.to] : [d.to, d.from];
+        const { primaryVerses: rows, onDropOnSlide: drop } = latest.current;
+        drop?.(rows.map((x) => x.verse).filter((n) => n >= a && n <= b));
+        return;
+      }
       if (!pick || d.to === d.from) return;
       const [a, b] = d.from < d.to ? [d.from, d.to] : [d.to, d.from];
       anchor.current = d.from;
       const { pickRange: take, primaryVerses: rows } = latest.current;
       take(rows.map((x) => x.verse).filter((n) => n >= a && n <= b));
     };
-    const up = () => stop(true);
+    const up = (e: PointerEvent) => stop(true, e);
     const cancel = () => stop(false);
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
@@ -225,6 +258,7 @@ export function VerseList({
       window.removeEventListener('pointercancel', cancel);
       window.removeEventListener('blur', cancel);
       cancelAnimationFrame(frame);
+      light(null);
     };
   }, [verseViewport]);
   return (

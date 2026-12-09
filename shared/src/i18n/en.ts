@@ -1339,12 +1339,6 @@ export const EN: Record<string, string> = {
   Оновити: 'Update',
   Пізніше: 'Later',
   // several places on one slide (1.23.0-beta.7, F1114-07)
-  'Додати до слайда: кілька місць на одному слайді':
-    'Add to the slide: several places on one slide',
-  'Додати до слайда': 'Add to the slide',
-  'Показати зібрані місця одним слайдом': 'Show the gathered places as one slide',
-  'Слайд: {n} — показати': 'Slide: {n} — show',
-  'Прибрати зібрані місця': 'Clear the gathered places',
   'У прев’ю: {ref} — на екран кнопкою «На екран»': 'In the preview: {ref} — “To screen” shows it',
   'Не всі місця знайдено: перевірте посилання через «;»':
     'Not every place was found: check the references between “;”',
@@ -3258,4 +3252,9 @@ export const EN: Record<string, string> = {
   'Вікна показу відступають, щоб на екрані показу було видно іншу програму — плеєр на весь екран. Повертаються з наступним слайдом чи кнопкою «Вікно показу».':
     'The output windows step aside so another program — a full-screen player — is seen on the show’s screen. They come back with the next slide or “Output window”.',
   'Це вміє застосунок, не браузер': 'The app can do this, not a browser',
+  'Кілька місць на одному слайді: додайте вірші, тоді ще, і «Показати». Або перетягніть вірші на прев’ю':
+    'Several places on one slide: add verses, then more, and “Show”. Or drag verses onto the preview',
+  'На слайд': 'To the slide',
+  'На слайді:': 'On the slide:',
+  'Прибрати {place}': 'Remove {place}',
 };

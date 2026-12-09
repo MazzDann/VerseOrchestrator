@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  Button,
   ActionIcon,
   Badge,
   Group,
@@ -42,9 +43,11 @@ export function ChapterBar({
   pickHeld,
   addCurrentPassage,
   gatheredCount,
+  gatheredLabels,
   gather,
   showGathered,
   clearGathered,
+  dropGathered,
   reference,
   chapters,
   selectChapter,
@@ -64,9 +67,12 @@ export function ChapterBar({
   addCurrentPassage: () => void;
   /** «Додати до слайда» (1.23.0-beta.7, F1114-07): places gathered for one slide */
   gatheredCount: number;
+  /** the gathered places, as their references */
+  gatheredLabels: string[];
   gather: () => void;
   showGathered: () => void;
   clearGathered: () => void;
+  dropGathered: (i: number) => void;
   reference: string;
   chapters: number[];
   selectChapter: (chapter: number) => void;
@@ -150,43 +156,25 @@ export function ChapterBar({
             </Group>
           )}
           {selectedVerses.length > 0 && (
-            <Tooltip label={tr('Додати до слайда: кілька місць на одному слайді')}>
-              <ActionIcon
-                variant="subtle"
+            // with its word, not an icon alone (F1205-06: the feature was there and nobody found it)
+            <Tooltip
+              label={tr(
+                'Кілька місць на одному слайді: додайте вірші, тоді ще, і «Показати». Або перетягніть вірші на прев’ю',
+              )}
+              multiline
+              w={280}
+            >
+              <Button
+                size="compact-xs"
+                variant="light"
                 color="brand"
-                size="sm"
+                leftSection={<IconSquarePlus size={14} />}
                 onClick={gather}
-                aria-label={tr('Додати до слайда')}
+                data-gather
               >
-                <IconSquarePlus size={16} />
-              </ActionIcon>
+                {tr('На слайд')}
+              </Button>
             </Tooltip>
-          )}
-          {gatheredCount > 0 && (
-            <Group gap={2} wrap="nowrap">
-              <Tooltip label={tr('Показати зібрані місця одним слайдом')}>
-                <Badge
-                  variant="light"
-                  color="cue"
-                  style={{ cursor: 'pointer' }}
-                  component="button"
-                  onClick={showGathered}
-                >
-                  {tr('Слайд: {n} — показати', { n: gatheredCount })}
-                </Badge>
-              </Tooltip>
-              <Tooltip label={tr('Прибрати зібрані місця')}>
-                <ActionIcon
-                  variant="subtle"
-                  color="gray"
-                  size="sm"
-                  onClick={clearGathered}
-                  aria-label={tr('Прибрати зібрані місця')}
-                >
-                  <IconX size={14} />
-                </ActionIcon>
-              </Tooltip>
-            </Group>
           )}
           {selectedVerses.length > 0 && (
             <Tooltip label={tr('Додати уривок у показ')}>
@@ -322,6 +310,41 @@ export function ChapterBar({
             </Group>
           );
         })()}
+      {gatheredCount > 0 && (
+        // the slide being made (F1205-06): its places, each with ×, and what to do with them
+        <Group gap={4} px="sm" pb={6} wrap="wrap" data-gathered>
+          <Text size="xs" c="dimmed">
+            {tr('На слайді:')}
+          </Text>
+          {gatheredLabels.map((l, i) => (
+            <Badge
+              key={`${l}-${i}`}
+              variant="light"
+              color="cue"
+              style={{ textTransform: 'none' }}
+              rightSection={
+                <ActionIcon
+                  size={14}
+                  variant="transparent"
+                  color="gray"
+                  onClick={() => dropGathered(i)}
+                  aria-label={tr('Прибрати {place}', { place: l })}
+                >
+                  <IconX size={10} />
+                </ActionIcon>
+              }
+            >
+              {l}
+            </Badge>
+          ))}
+          <Button size="compact-xs" color="cue" onClick={showGathered}>
+            {tr('Показати')}
+          </Button>
+          <Button size="compact-xs" variant="subtle" color="gray" onClick={clearGathered}>
+            {tr('Очистити')}
+          </Button>
+        </Group>
+      )}
     </>
   );
 }

@@ -191,10 +191,45 @@ export function usePlacesSlide({
     return true;
   };
 
-  /** «Додати до слайда»: the selected verses gathered for one slide. */
+  /**
+   * The gathered places as one slide in the preview (1.27.0-beta.5, F1205-06: «нічого не зрозуміло ні як ні куди»): what
+   * «Показати» will put on screen is in sight while it is being made. Only the preview this made goes again.
+   */
+  const ownPreview = useRef<Slide | null>(null);
+  const turn = useRef(0);
+  const dropOwnPreview = () => {
+    const own = ownPreview.current;
+    ownPreview.current = null;
+    if (own) setPreviewOverride((cur) => (cur === own ? null : cur));
+  };
+  const previewGathered = (list: Place[]) => {
+    const mine = ++turn.current;
+    if (!list.length) return dropOwnPreview();
+    // a window on standby shows nothing it could not put on screen
+    if (!leaderRef.current) return;
+    void build(list).then((slide) => {
+      if (mine !== turn.current) return;
+      // a place no ticked translation has: no slide — not the last one, with a place taken out still in it
+      if (!slide) return dropOwnPreview();
+      const own = ownPreview.current;
+      ownPreview.current = slide;
+      // never over another preview (a song, a picture) put there meanwhile
+      setPreviewOverride((cur) => (cur === null || cur === own ? slide : cur));
+    });
+  };
+  // the list as it is now: two quick drops (or two ×) before a render must both count
+  const current = useRef<Place[]>([]);
+  current.current = gathered;
+  const setList = (next: Place[]) => {
+    current.current = next;
+    setGathered(next);
+    previewGathered(next);
+  };
+
+  /** «На слайд»: the selected verses gathered for one slide. */
   const gather = (p: Place) => {
     if (!p.verses.length) return;
-    setGathered((g) => addPlace(g, p));
+    setList(addPlace(current.current, p));
   };
 
   /** «Показати»: the gathered places on one slide, then the gathering starts afresh. */
@@ -205,14 +240,21 @@ export function usePlacesSlide({
       return;
     }
     // kept on a standby window: shown later from the one in charge (the review)
-    if (show(slide, gathered)) setGathered([]);
+    if (show(slide, gathered)) {
+      ownPreview.current = null;
+      turn.current++;
+      current.current = [];
+      setGathered([]);
+    }
   };
 
   return {
     gathered,
     gather,
     showGathered,
-    clearGathered: () => setGathered([]),
+    clearGathered: () => setList([]),
+    /** one place out of the gathered (its ×) */
+    dropGathered: (i: number) => setList(current.current.filter((_, j) => j !== i)),
     showTyped,
     addTyped,
   };

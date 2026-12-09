@@ -2322,3 +2322,9 @@ form.vo-remote-countdown {
     animation: none;
   }
 }
+/* verses carried over the preview (1.27.0-beta.5, F1205-06): they will go on the slide being made */
+[data-slide-drop][data-drop-over='true'] {
+  outline: 2px dashed var(--mantine-color-cue-filled);
+  outline-offset: 4px;
+  border-radius: 8px;
+}
