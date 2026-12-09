@@ -1825,6 +1825,15 @@ export function Control() {
                 pickHeld={pickHeld}
                 addCurrentPassage={addCurrentPassage}
                 gatheredCount={places.gathered.length}
+                gatheredLabels={places.gathered.map((p) =>
+                  formatReference(
+                    books.find((x) => x.bookNumber === p.bookNumber) ?? null,
+                    p.chapter,
+                    p.verses,
+                    true,
+                  ),
+                )}
+                dropGathered={places.dropGathered}
                 gather={() =>
                   bookNumber != null &&
                   chapter != null &&
@@ -1841,6 +1850,11 @@ export function Control() {
               />
               <Divider />
               <VerseList
+                onDropOnSlide={(verses) =>
+                  bookNumber != null &&
+                  chapter != null &&
+                  places.gather({ bookNumber, chapter, verses })
+                }
                 panelPlacement={placement}
                 verseViewport={verseViewport}
                 primaryVerses={primaryVerses}
