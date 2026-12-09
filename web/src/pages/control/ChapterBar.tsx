@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useElementSize } from '@mantine/hooks';
 import {
   Button,
   ActionIcon,
@@ -111,13 +112,135 @@ export function ChapterBar({
     // show the number in the field only once it actually lands (don't leave an out-of-range one)
     void jumpVerse(String(next), false, true).then((ok) => ok && setVerse(String(next)));
   };
+  // room beside the name: the row's width less the name, the field and the tools, at least a few rows' worth of chapters
+  const { ref: rowRef, width: rowWidth } = useElementSize();
+  const inline = placement === 'beside' && chapters.length > 0 && rowWidth - 240 - 64 - 340 >= 460;
+  const chapterRow =
+    chapters.length > 0 &&
+    (() => {
+      const field =
+        placement === 'off' ? null : (
+          <Tooltip
+            label={tr(
+              'Вірш цього розділу, як-от 16 чи 16-18. Вибирається сам; ↑/↓ — гортати, Enter — вибрати й далі, Ctrl+Enter — і на екран',
+            )}
+            multiline
+            w={240}
+            withArrow
+            openDelay={400}
+          >
+            <TextInput
+              size="xs"
+              w={64}
+              placeholder={tr('Вірш')}
+              aria-label={tr('Вірш у розділі')}
+              value={verse}
+              onChange={(e) => {
+                const v = e.currentTarget.value;
+                setVerse(v);
+                clearPending();
+                const q = v.trim();
+                // select as you type (into the preview, quietly) so ↑/↓ can step right away
+                if (q) debounce.current = setTimeout(() => void jumpVerse(q, false, true), 350);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape' && verse) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  clearPending();
+                  setVerse('');
+                  return;
+                }
+                if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                  // step the selection without leaving the field (F1024-01); holding repeats
+                  e.preventDefault();
+                  e.stopPropagation();
+                  stepVerse(e.key === 'ArrowDown' ? 1 : -1);
+                  return;
+                }
+                if (e.key !== 'Enter' || !verse.trim()) return;
+                // the field's own Enter: not «На екран»'s ⌘↩ / the window's keys as well
+                e.preventDefault();
+                e.stopPropagation();
+                if (e.repeat) return;
+                clearPending();
+                void jumpVerse(verse.trim(), e.ctrlKey || e.metaKey).then(
+                  (ok) => ok && setVerse(''),
+                );
+              }}
+            />
+          </Tooltip>
+        );
+      const grid = (
+        <ScrollArea.Autosize
+          mah={64}
+          // more chapters than two rows: the half row at the bottom fades — «there is more», not a
+          // row cut off (1.25.0-beta.5, the vo-ux walk-through)
+          className={chapters.length > 20 ? 'vo-fade-bottom' : undefined}
+          style={placement === 'beside' ? { flex: 1, minWidth: 0 } : { width: '100%' }}
+        >
+          <div
+            className="vo-chapter-grid"
+            data-size={chapterSize}
+            role="group"
+            aria-label={tr('Розділи')}
+          >
+            {chapters.map((c) => (
+              <button
+                key={c}
+                className="vo-chip"
+                data-selected={c === chapter ? 'true' : undefined}
+                onClick={() => selectChapter(c)}
+                aria-current={c === chapter ? 'true' : undefined}
+              >
+                {c}
+              </button>
+            ))}
+          </div>
+        </ScrollArea.Autosize>
+      );
+      return placement === 'below' ? (
+        <Stack gap="xs" px="md" pb="xs">
+          {grid}
+          <Group gap="xs" wrap="nowrap">
+            {field}
+          </Group>
+        </Stack>
+      ) : (
+        // beside the book's name (F1205-11's neighbour, the author 2026-12-09: «місце після назви глави виглядає
+        // пустим»): the chapters take the room in its row, not a row of their own under it
+        <Group
+          gap="xs"
+          wrap="nowrap"
+          align="flex-start"
+          style={inline ? { flex: 1, minWidth: 0 } : undefined}
+          px={inline ? 0 : 'md'}
+          pb={inline ? 0 : 'xs'}
+        >
+          {field}
+          {grid}
+        </Group>
+      );
+    })();
   return (
     <>
-      <Group justify="space-between" px="md" pt="xs" pb={4} wrap="nowrap">
-        <Text fw={600} size="md" truncate>
+      <Group
+        ref={rowRef}
+        // beside the book's name when there is room for the chapters (the author 2026-12-09: «місце після назви глави
+        // виглядає пустим»); else the book's tools follow its name and the chapters keep a row of their own, full width
+        justify={inline ? 'space-between' : 'flex-start'}
+        px="md"
+        pt="xs"
+        pb={inline ? 'xs' : 4}
+        gap="sm"
+        wrap="nowrap"
+        align="flex-start"
+      >
+        <Text fw={600} size="md" truncate maw={240} style={{ flexShrink: 0, lineHeight: '30px' }}>
           {currentBook ? `${currentBook.longName} ${chapter ?? ''}` : tr('Оберіть книгу')}
         </Text>
-        <Group gap={6} wrap="nowrap">
+        {inline && chapterRow}
+        <Group gap={6} wrap="nowrap" style={{ flexShrink: 0, minHeight: 30 }}>
           <Tooltip label={tr('Що зараз на екрані показу')}>
             <Badge
               variant={liveActive ? 'filled' : 'light'}
@@ -213,103 +336,7 @@ export function ChapterBar({
           )}
         </Group>
       </Group>
-      {chapters.length > 0 &&
-        (() => {
-          const field =
-            placement === 'off' ? null : (
-              <Tooltip
-                label={tr(
-                  'Вірш цього розділу, як-от 16 чи 16-18. Вибирається сам; ↑/↓ — гортати, Enter — вибрати й далі, Ctrl+Enter — і на екран',
-                )}
-                multiline
-                w={240}
-                withArrow
-                openDelay={400}
-              >
-                <TextInput
-                  size="xs"
-                  w={64}
-                  placeholder={tr('Вірш')}
-                  aria-label={tr('Вірш у розділі')}
-                  value={verse}
-                  onChange={(e) => {
-                    const v = e.currentTarget.value;
-                    setVerse(v);
-                    clearPending();
-                    const q = v.trim();
-                    // select as you type (into the preview, quietly) so ↑/↓ can step right away
-                    if (q) debounce.current = setTimeout(() => void jumpVerse(q, false, true), 350);
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Escape' && verse) {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      clearPending();
-                      setVerse('');
-                      return;
-                    }
-                    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-                      // step the selection without leaving the field (F1024-01); holding repeats
-                      e.preventDefault();
-                      e.stopPropagation();
-                      stepVerse(e.key === 'ArrowDown' ? 1 : -1);
-                      return;
-                    }
-                    if (e.key !== 'Enter' || !verse.trim()) return;
-                    // the field's own Enter: not «На екран»'s ⌘↩ / the window's keys as well
-                    e.preventDefault();
-                    e.stopPropagation();
-                    if (e.repeat) return;
-                    clearPending();
-                    void jumpVerse(verse.trim(), e.ctrlKey || e.metaKey).then(
-                      (ok) => ok && setVerse(''),
-                    );
-                  }}
-                />
-              </Tooltip>
-            );
-          const grid = (
-            <ScrollArea.Autosize
-              mah={64}
-              // more chapters than two rows: the half row at the bottom fades — «there is more», not a
-              // row cut off (1.25.0-beta.5, the vo-ux walk-through)
-              className={chapters.length > 20 ? 'vo-fade-bottom' : undefined}
-              style={placement === 'beside' ? { flex: 1, minWidth: 0 } : { width: '100%' }}
-            >
-              <div
-                className="vo-chapter-grid"
-                data-size={chapterSize}
-                role="group"
-                aria-label={tr('Розділи')}
-              >
-                {chapters.map((c) => (
-                  <button
-                    key={c}
-                    className="vo-chip"
-                    data-selected={c === chapter ? 'true' : undefined}
-                    onClick={() => selectChapter(c)}
-                    aria-current={c === chapter ? 'true' : undefined}
-                  >
-                    {c}
-                  </button>
-                ))}
-              </div>
-            </ScrollArea.Autosize>
-          );
-          return placement === 'below' ? (
-            <Stack gap="xs" px="md" pb="xs">
-              {grid}
-              <Group gap="xs" wrap="nowrap">
-                {field}
-              </Group>
-            </Stack>
-          ) : (
-            <Group gap="xs" wrap="nowrap" align="flex-start" px="md" pb="xs">
-              {field}
-              {grid}
-            </Group>
-          );
-        })()}
+      {!inline && chapterRow}
       {gatheredCount > 0 && (
         // the slide being made (F1205-06): its places, each with ×, and what to do with them
         <Group gap={4} px="sm" pb={6} wrap="wrap" data-gathered>
