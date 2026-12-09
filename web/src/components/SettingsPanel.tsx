@@ -63,6 +63,7 @@ import {
   clampTextScale,
   type CrossRefsShown,
   type DisplayBack,
+  type VerseFieldPlacement,
 } from '../settingsStore';
 import type { SlideTransition } from '../presenterBus';
 import { fileToDownscaledDataUrl, fileToLogoDataUrl } from '../lib/image';
@@ -492,9 +493,10 @@ export function SettingsPanel({ onDetach }: { onDetach?: () => void } = {}) {
                   <SegmentedControl
                     fullWidth
                     value={verseField}
-                    onChange={(v) => setVerseField(v as 'beside' | 'below' | 'off')}
+                    onChange={(v) => setVerseField(v as VerseFieldPlacement)}
                     data={[
                       { label: tr('Поруч'), value: 'beside' },
+                      { label: tr('У рядку книги'), value: 'withName' },
                       { label: tr('Під низом'), value: 'below' },
                       { label: tr('Приховати'), value: 'off' },
                     ]}

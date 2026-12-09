@@ -3257,4 +3257,5 @@ export const EN: Record<string, string> = {
   'На слайд': 'To the slide',
   'На слайді:': 'On the slide:',
   'Прибрати {place}': 'Remove {place}',
+  'У рядку книги': 'In the book’s row',
 };
