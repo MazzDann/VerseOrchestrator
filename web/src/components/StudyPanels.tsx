@@ -186,6 +186,7 @@ export function StudyPanels({
       state={previewState}
       title={merged ? tr('На екрані') : tr('Прев’ю')}
       screen={merged}
+      slideDrop
       // the slide's own reference — a song or a text isn't the verse selection (the
       // merged monitor said «На екрані Psalms 135:15» over a song stanza, 0.6.11)
       detail={
