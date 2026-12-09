@@ -60,6 +60,17 @@ export function desktopOutputYield(on: boolean): void {
 }
 
 /**
+ * «Звільнити екран» (1.27.0-beta.7, F1205-02): the output windows get out of the way of another program's player, till the
+ * next slide or «Вікно показу». False: not the desktop app (a browser can't move its windows), or a shell before it.
+ */
+export function desktopOutputsAside(): boolean {
+  const d = (window as unknown as { voDesktop?: { outputsAside?: () => void } }).voDesktop;
+  if (!d?.outputsAside) return false;
+  d.outputsAside();
+  return true;
+}
+
+/**
  * A minimized output window asks the desktop shell to come back (F1107-03): something new went on
  * screen, or «Вікно показу» was pressed. Restored without taking the keyboard from the control
  * window, full-screen again. A no-op in a browser and for a window that isn't minimized. `asked` =

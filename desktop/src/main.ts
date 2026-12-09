@@ -338,14 +338,39 @@ ipcMain.on('vo-output-yield', (e, on: unknown) => {
   const w = BrowserWindow.fromWebContents(e.sender);
   if (!w || !outputs.has(w) || !fullscreenOutputs.has(w)) return;
   const yielding = on === true;
+  if (yielding) yieldingOutputs.add(w);
+  else yieldingOutputs.delete(w);
   w.setAlwaysOnTop(!yielding);
   w.setSkipTaskbar(!yielding && !w.isMinimized());
 });
+/** the outputs that gave way to a video's own player (vo-output-yield): a restore leaves them so */
+const yieldingOutputs = new WeakSet<BrowserWindow>();
 
 // F1107-03 (users, 2026-11-07): a full-screen output is out of the taskbar, so once minimized (Win+D,
 // Win+M, Win+↓) it had no button to come back from — «треба закрити й відкрити». Minimized, it gets
 // one; and it comes back by itself (not taking the keyboard from the control window) when something
 // new goes on screen or «Вікно показу» is pressed: the page asks, `vo-output-restore`.
+/**
+ * «Звільнити екран» (1.27.0-beta.7, the users' F1205-02, third time: «досі неможливо відкрити стороннім плеєром на весь екран
+ * відео на показі»): every output window lets go of «above all» and gets out of the way — minimized (hidden on a Mac, where
+ * a full-screen window lives in a Space of its own) — so a player opened full screen there is seen. They come back by
+ * themselves with the next slide, or with «Вікно показу» (vo-output-restore). Only the control window asks.
+ */
+ipcMain.on('vo-outputs-aside', (e) => {
+  if (!control || e.sender !== control.webContents) return;
+  for (const w of outputs) {
+    if (w.isDestroyed() || w.isMinimized() || setAside.has(w)) continue;
+    // «Сцена» is the speaker's, not the hall's: it stays
+    if (new URL(w.webContents.getURL() || 'about:blank').pathname.startsWith('/stage')) continue;
+    w.setAlwaysOnTop(false);
+    w.setSkipTaskbar(false);
+    if (process.platform === 'darwin') {
+      setAside.add(w);
+      w.hide();
+    } else w.minimize();
+  }
+});
+
 ipcMain.on('vo-output-restore', (e, asked: unknown) => {
   const w = BrowserWindow.fromWebContents(e.sender);
   if (!w || !outputs.has(w) || !(w.isMinimized() || setAside.has(w))) return;
@@ -355,6 +380,11 @@ ipcMain.on('vo-output-restore', (e, asked: unknown) => {
   setAside.delete(w);
   w.showInactive();
   if (w.isMinimized()) w.restore();
+  // a full-screen output is above all again, out of the taskbar (it let go of both for «Звільнити екран»)
+  if (fullscreenOutputs.has(w) && !yieldingOutputs.has(w)) {
+    w.setAlwaysOnTop(true);
+    w.setSkipTaskbar(true);
+  }
   if (control && !control.isDestroyed() && control.isVisible()) control.focus();
 });
 let awake: number | null = null;
