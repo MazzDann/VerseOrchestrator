@@ -423,6 +423,10 @@ export type DisplayBack = 'return' | 'black' | 'clear';
 export const asDisplayBack = (v: unknown): DisplayBack =>
   v === 'black' || v === 'clear' ? v : 'return';
 
+/** What the screen shows when the app starts (1.28.0-beta.1, F1221-01). */
+export type StartScreen = 'last' | 'cover';
+export const asStartScreen = (v: unknown): StartScreen => (v === 'cover' ? 'cover' : 'last');
+
 /** How the verse list shows cross-references (1.23.0-beta.6, F1114-15). */
 export type CrossRefsShown = 'marker' | 'inline' | 'selected' | 'off';
 const CROSS_REFS_SHOWN: readonly CrossRefsShown[] = ['marker', 'inline', 'selected', 'off'];
@@ -589,6 +593,12 @@ interface SettingsState {
    */
   displayBack: DisplayBack;
   setDisplayBack: (v: DisplayBack) => void;
+  /**
+   * «Після запуску» (1.28.0-beta.1, F1221-01): the last slide as it was ('last', the default) or «Заставка»
+   * over it — only at the app's start (lib/startScreen.ts), never on a reload or a second window
+   */
+  startScreen: StartScreen;
+  setStartScreen: (v: StartScreen) => void;
   /** «Переносити рядки» in «Текст на екран» (1.22.0-beta.1, F1107-14): off — every Enter shows where it is */
   textWrap: boolean;
   setTextWrap: (v: boolean) => void;
@@ -993,6 +1003,8 @@ export const useSettings = create<SettingsState>()(
       setSettingsWindow: (v) => set({ settingsWindow: v === true }),
       displayBack: 'return',
       setDisplayBack: (v) => set({ displayBack: asDisplayBack(v) }),
+      startScreen: 'last',
+      setStartScreen: (v) => set({ startScreen: asStartScreen(v) }),
       textWrap: true,
       setTextWrap: (v) => set({ textWrap: v !== false }),
       youtubeAccount: false,
@@ -1212,6 +1224,7 @@ export const useSettings = create<SettingsState>()(
           simpleView: p.simpleView === true,
           crossRefsShown: asCrossRefsShown(p.crossRefsShown),
           displayBack: asDisplayBack(p.displayBack),
+          startScreen: asStartScreen(p.startScreen),
           windowsMenu: p.windowsMenu !== false,
           youtubeAccount: p.youtubeAccount === true,
           subheadings: p.subheadings !== false,

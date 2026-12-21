@@ -63,6 +63,7 @@ import {
   clampTextScale,
   type CrossRefsShown,
   type DisplayBack,
+  type StartScreen,
   type VerseFieldPlacement,
 } from '../settingsStore';
 import type { SlideTransition } from '../presenterBus';
@@ -160,6 +161,7 @@ export function SettingsPanel({ onDetach }: { onDetach?: () => void } = {}) {
   const chapterSize = useSettings((s) => s.chapterSize);
   const setChapterSize = useSettings((s) => s.setChapterSize);
   const autoOutput = outputAtStartOn(useSettings((s) => s.outputAtStart));
+  const startScreen = useSettings((s) => s.startScreen);
   const settingsAsWindow = settingsWindowOn(useSettings((s) => s.settingsWindow));
   const setSettingsAsWindow = useSettings((s) => s.setSettingsWindow);
   const setAutoOutput = useSettings((s) => s.setOutputAtStart);
@@ -1007,6 +1009,22 @@ export function SettingsPanel({ onDetach }: { onDetach?: () => void } = {}) {
                   }
                   checked={autoOutput}
                   onChange={(e) => setAutoOutput(e.currentTarget.checked)}
+                />
+                {/* 1.28.0-beta.1 (F1221-01): «Заставка» at the app's start instead of the last slide */}
+                <Select
+                  size="xs"
+                  label={tr('Після запуску на екрані')}
+                  description={tr(
+                    'Лише коли застосунок запускається. Перезавантаження вікна посеред показу не змінює того, що на екрані. Клавіша «Заставка» повертає останній кадр.',
+                  )}
+                  data={[
+                    { value: 'last', label: tr('Останній кадр') },
+                    { value: 'cover', label: tr('Заставка') },
+                  ]}
+                  value={startScreen}
+                  onChange={(v) => v && useSettings.getState().setStartScreen(v as StartScreen)}
+                  allowDeselect={false}
+                  comboboxProps={{ withinPortal: true }}
                 />
                 {/* 1.24.0-beta.2 (the author): a 2nd screen plugged back in — the desktop app only */}
                 {inDesktop() && (

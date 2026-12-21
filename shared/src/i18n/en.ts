@@ -1462,6 +1462,11 @@ export const EN: Record<string, string> = {
     'The presentation window that moved to the first screen goes back to the second, full screen. What it shows:',
   'Те, що й було': 'What it showed',
   'Нічого — очистити екран': 'Nothing — clear the screen',
+  // what the screen shows at the app's start (1.28.0-beta.1)
+  'Після запуску на екрані': 'On screen at the start',
+  'Лише коли застосунок запускається. Перезавантаження вікна посеред показу не змінює того, що на екрані. Клавіша «Заставка» повертає останній кадр.':
+    'Only when the app starts. Reloading a window during a show does not change what is on screen. The “Cover” key brings the last frame back.',
+  'Останній кадр': 'The last frame',
   // F5 in the desktop app (1.24.0-beta.2)
   'Відкрити вікно показу на другому екрані — як F5 у презентаціях':
     'Open the presentation window on the second screen — like F5 in presentations',
