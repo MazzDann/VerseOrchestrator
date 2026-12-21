@@ -103,6 +103,7 @@ export function useLeaderTakeover({
   pushLive,
   liveSlideRef,
   nextSlideRef,
+  atStart,
 }: {
   adopting: MutableRefObject<{
     key: string;
@@ -132,6 +133,8 @@ export function useLeaderTakeover({
   pushLive: (pushed: Slide, opts?: { audience?: boolean }) => void;
   liveSlideRef: MutableRefObject<Slide>;
   nextSlideRef: MutableRefObject<Slide | null>;
+  /** leading without having followed another window: maybe the app's start (1.28.0-beta.1) */
+  atStart: () => void;
 }) {
   // Leader ⇄ standby (0.4.4). Standby: publish nothing and mirror what the leader shows
   // (the «На екрані» monitor stays true). Becoming leader — at start, when the leading
@@ -204,6 +207,7 @@ export function useLeaderTakeover({
     pushLive(liveSlideRef.current);
     publishNext(nextSlideRef.current);
     if (mirrored.current) adoptScreen(liveSlideRef.current);
+    else atStart();
     mirrored.current = false;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isLeader]);

@@ -193,6 +193,7 @@ export const SETTINGS_INDEX: SettingEntry[] = [
   e('verses', N_('Підзаголовки над віршами'), 'subheadings titles sets заголовки набір'), // i18n-ignore: Ukrainian search words
   e('text', N_('Підзаголовки на екрані'), 'subheadings output screen projected section title'),
   e('outputs', N_('Коли другий екран під’єднано знову'), 'display reconnect монітор'), // i18n-ignore: Ukrainian search words
+  e('outputs', N_('Після запуску на екрані'), 'start cover last frame заставка кадр'), // i18n-ignore: Ukrainian search words
   e('text', N_('Розмір тексту'), 'text size font scale smaller bigger шрифт менший більший'), // i18n-ignore: Ukrainian search words
   e('verses', N_('Перехресні посилання у списку віршів'), 'cross references xref links посилання'), // i18n-ignore: Ukrainian search words
   e('control', N_('Мова інтерфейсу'), 'language english українська'), // i18n-ignore: Ukrainian search words
