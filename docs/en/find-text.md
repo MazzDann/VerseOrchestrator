@@ -132,6 +132,11 @@ To keep the words in the order you typed them, turn on **In order** above the re
 `love faith` finds verses where “faith” comes after “love”, with other words allowed between
 them. The app remembers this choice.
 
+To search less than the whole Bible, choose **Where to look** above the results: **Old Testament**, **New
+Testament**, **Gospels**, **This book**, or **Chosen books…**. The choice stays until the app is closed, and the
+search field shows it, for example **NT ×**. The cross brings back the whole Bible. For one query, start it with
+`nt:`, `ot:`, or `gos:`, for example `nt: love`.
+
 ### Search by meaning
 
 To find a verse by what it says rather than by its words, start the query with `~` or `!`,

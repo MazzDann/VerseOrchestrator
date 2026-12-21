@@ -82,6 +82,7 @@ import { DisplayBack } from '../components/DisplayBack';
 import { openPresenter } from './control/outputWindows';
 import { usePlacesSlide } from './control/usePlacesSlide';
 import { splitPlaces } from '../lib/places';
+import { scopedQuery } from '../lib/searchWhere';
 import { useVerseListEffects } from './control/useVerseListEffects';
 import { NO_APP_KEYS, useControlHotkeys, type AppKeys } from './control/useControlHotkeys';
 import { openStage } from './control/outputWindows';
@@ -914,7 +915,7 @@ export function Control() {
    * to the verses on screen (1.24.0-beta.2, the author's ask); anything else as before
    */
   const goToOrPlaces = async (q: string, opts?: { show?: boolean }) => {
-    const parts = splitPlaces(q);
+    const parts = splitPlaces(scopedQuery(q, bookNumber).rest);
     if (parts) {
       clearSearch();
       return places.showTyped(parts);
