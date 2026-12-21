@@ -2375,6 +2375,7 @@ export const EN: Record<string, string> = {
   НЗ: 'NT',
   'Вибрані книги': 'Chosen books',
   'Шукати в усій Біблії': 'Look in the whole Bible',
+  'Книги «{name}» не знайдено — шукаю, як написано': 'No book “{name}” — searching as typed',
   'За Біблією': 'Bible order',
   'За збігом': 'Best match',
   'Порядок знайденого': 'Order of the results',

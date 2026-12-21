@@ -137,6 +137,10 @@ Testament**, **Gospels**, **This book**, or **Chosen books…**. The choice stay
 search field shows it, for example **NT ×**. The cross brings back the whole Bible. For one query, start it with
 `nt:`, `ot:`, or `gos:`, for example `nt: love`.
 
+To search one book, start the query with its name and a colon: `Rom: love` looks for the words in Romans only.
+Several books go with commas: `John, 1John: light`. The book's name shows above the results. If the app knows no
+such book, it says so and searches the query as typed.
+
 ### Search by meaning
 
 To find a verse by what it says rather than by its words, start the query with `~` or `!`,
@@ -144,6 +148,8 @@ for example `~ love your enemies` or `!about forgiveness`, or type the words and
 Shift+Enter: the app adds the `~` itself. The app finds verses that say the
 same thing, even in other words or another language: for `~ God so loved the world` it shows
 John 3:16 in Ukrainian too. Above the results it says **By meaning**, the nearest first.
+
+To search one book by meaning, put `!` or `~` after its name: `1John! the last hour` finds 1 John 2:18.
 
 Translations in the query's language come first, other languages after. The query's words
 found in a verse count too, the rare ones most, such as names: `~ Paul leaves Athens` finds

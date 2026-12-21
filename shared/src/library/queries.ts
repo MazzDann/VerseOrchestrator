@@ -1,5 +1,5 @@
 import { normalizeForSearch } from '../normalize.js';
-import { parseReference } from '../reference.js';
+import { namedBooks, parseReference } from '../reference.js';
 import { explainMorphology, morphologyKeys, type MorphologyMeaning } from './morphology.js';
 import type {
   Book,
@@ -188,6 +188,10 @@ export interface SearchResponse {
    * none of the asked translations has its vectors yet (`vectors`).
    */
   missing?: 'model' | 'vectors';
+  /** the books named in the query that it was looked for in (1.28.0-beta.4): «1Ів! …» → ['1 Івана'] */
+  inBooks?: string[];
+  /** a name at the query's start that is no book: the query was searched as typed */
+  notBook?: string;
 }
 
 /** What a query by meaning needs of the engine's host: the query's vector, by the chosen model. */
@@ -2000,12 +2004,62 @@ export function createLibrary(db: SqlDriver, opts: LibraryOptions = {}) {
     return rows.map((r) => ({ verse: Number(r.verse), title: String(r.title) }));
   }
 
+  type SearchOpts = Parameters<typeof searchAsked>[2];
+
+  /**
+   * Books named at the query's start (1.28.0-beta.4, the users' F1221-03: «1ів! Останній час» — 1 John only, by
+   * meaning; «Рим: любов» — the words in Romans): they win over `books`, and the answer says them. A name that is no
+   * book — the query searched as typed, and `notBook` says so (never a silent search of the whole Bible).
+   */
+  async function search(
+    typed: string,
+    translationIds: number[],
+    opts: SearchOpts = {},
+  ): Promise<SearchResponse> {
+    // Shift+Enter puts «~ » first: «~ 1Ів: останній час» is by meaning in 1 John too
+    const sign = MEANING_PREFIX.exec(typed);
+    const named = namedBooks(sign ? typed.slice(sign[0].length) : typed);
+    if (!named) return searchAsked(typed, translationIds, opts);
+    const found = await Promise.all(
+      named.tokens.map(async (t) => (await resolveBookCandidates(t))[0]),
+    );
+    const missing = found.findIndex((n) => n == null);
+    if (missing >= 0)
+      return { ...(await searchAsked(typed, translationIds, opts)), notBook: named.names[missing] };
+    const books = found as number[];
+    const query = named.meaning || sign ? `~ ${named.rest}` : named.rest;
+    const res = await searchAsked(query, translationIds, {
+      ...opts,
+      books: books.map((n) => [n, n] as const),
+    });
+    return {
+      ...res,
+      inBooks: await bookNames(
+        books,
+        res.results[0] ? [res.results[0].translationId] : translationIds,
+      ),
+    };
+  }
+
+  /** The books' long names in the translation the rows came from (else the first asked, else any), as named. */
+  async function bookNames(books: number[], ids: number[]): Promise<string[]> {
+    const rows = await db.all<AnyRow>(
+      `SELECT book_number, long_name FROM books WHERE book_number IN (${placeholders(books.length)})
+       ${ids.length ? 'ORDER BY translation_id = ? DESC, translation_id' : 'ORDER BY translation_id'}`,
+      ids.length ? [...books, ids[0]] : books,
+    );
+    const name = new Map<number, string>();
+    for (const r of rows)
+      if (!name.has(Number(r.book_number))) name.set(Number(r.book_number), String(r.long_name));
+    return books.map((n) => name.get(n) ?? String(n));
+  }
+
   /**
    * `inOrder`: «По порядку» (1.23.0-beta.4) — the words in the order typed (`keepsWordOrder`);
    * `skip`: the archived translations' names (1.26.0-beta.2) — left out when none are asked for by
    * id, unless nothing else is there.
    */
-  async function search(
+  async function searchAsked(
     query: string,
     translationIds: number[],
     opts: {
