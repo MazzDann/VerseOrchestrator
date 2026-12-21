@@ -178,7 +178,11 @@ export function SearchPanel({
   // words found in the documents too (1.17.0-beta.2) — a few rows under the verses; a click
   // opens the document at that paragraph
   // «1Ів! …», «Рим: …» (1.28.0-beta.4, F1221-03): the words without the books the library found
-  const said = data?.inBooks ? (namedBooks(debounced)?.rest ?? debounced) : debounced;
+  // «~ 1Ів: …» (Shift+Enter): the sign first, then the names — the library reads it so too (the review)
+  const sign = MEANING_PREFIX.exec(debounced);
+  const said = data?.inBooks
+    ? (namedBooks(sign ? debounced.slice(sign[0].length) : debounced)?.rest ?? debounced)
+    : debounced;
   const words = data?.kind === 'text' ? said.trim() : '';
   const docHits = useQuery({
     queryKey: ['document-search', words],

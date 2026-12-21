@@ -2020,9 +2020,7 @@ export function createLibrary(db: SqlDriver, opts: LibraryOptions = {}) {
     const sign = MEANING_PREFIX.exec(typed);
     const named = namedBooks(sign ? typed.slice(sign[0].length) : typed);
     if (!named) return searchAsked(typed, translationIds, opts);
-    const found = await Promise.all(
-      named.tokens.map(async (t) => (await resolveBookCandidates(t))[0]),
-    );
+    const found = await Promise.all(named.tokens.map((t) => namedBook(t)));
     const missing = found.findIndex((n) => n == null);
     if (missing >= 0)
       return { ...(await searchAsked(typed, translationIds, opts)), notBook: named.names[missing] };
@@ -2039,6 +2037,29 @@ export function createLibrary(db: SqlDriver, opts: LibraryOptions = {}) {
         res.results[0] ? [res.results[0].translationId] : translationIds,
       ),
     };
+  }
+
+  /**
+   * A book a query names (strict — the review of 1.28.0-beta.4): the name itself, or the start of a one-word name
+   * («рим» → «римлян»); no fuzzy match, no word inside a longer name — «Ісус: …», «Мати! …» stay words, not a book.
+   */
+  async function namedBook(token: string): Promise<number | undefined> {
+    if (token.replace(/^\d\s*/, '').length < 2) return undefined;
+    // «1 ів» and «1ів»: the modules keep short names with the ordinal joined
+    const joined = token.replace(/^(\d) /, '$1');
+    const rows = await db.all<AnyRow>(
+      'SELECT DISTINCT book_number, name_norm FROM book_names WHERE name_norm IN (?, ?) OR name_norm LIKE ? OR name_norm LIKE ?',
+      [token, joined, `${token}%`, `${joined}%`],
+    );
+    const oneWord = (nm: string) => !nm.replace(/^\d /, '').includes(' ');
+    let best: { book: number; score: number } | undefined;
+    for (const r of rows) {
+      const nm = String(r.name_norm);
+      const score = nm === token || nm === joined ? 1000 : oneWord(nm) ? 500 - nm.length : -1;
+      if (score >= 0 && (!best || score > best.score))
+        best = { book: Number(r.book_number), score };
+    }
+    return best?.book;
   }
 
   /** The books' long names in the translation the rows came from (else the first asked, else any), as named. */

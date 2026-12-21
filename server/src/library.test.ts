@@ -236,6 +236,11 @@ describe('library queries (shared, engine-agnostic)', () => {
     const not = await lib.search('Хтось: чотири', [1]);
     expect(not.notBook).toBe('Хтось');
     expect(not.inBooks).toBeUndefined();
+    // a word inside a longer name is no book (the review): «Ісус» of «Ісус Навин»
+    expect((await lib.search('Ісус: чотири', [1])).notBook).toBe('Ісус');
+    // a typo is no book either: no fuzzy match here
+    expect((await lib.search('Ісая: чотири', [1])).inBooks).toEqual(['Ісая']);
+    expect((await lib.search('Ісаї: чотири', [1])).notBook).toBe('Ісаї');
     // «!» after a name: by meaning in that book (no model in the fixture — it says so, not a word search)
     const meant = await lib.search('Ів! любов', [1]);
     expect(meant).toMatchObject({ kind: 'meaning', missing: 'model', inBooks: ['Від Івана'] });
