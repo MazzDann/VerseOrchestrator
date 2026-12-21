@@ -273,6 +273,11 @@ screen and full-screen. To have it so in a browser too (or not in the app), turn
 **Presentation window** → **Open the presentation window automatically** on or off. In a browser the window then
 opens after your first click in the control window.
 
+After a start the screen shows the last frame, as before. To see the cover instead, choose
+**Settings** → **Presentation window** → **On screen at the start** → **Cover**. This happens only when the
+app starts: reloading a window during a show changes nothing. The L key takes the cover away and brings the
+last frame back.
+
 In an output window:
 
 - to make it full screen, click in it or press F;

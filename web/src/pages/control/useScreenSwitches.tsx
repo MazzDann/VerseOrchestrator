@@ -15,6 +15,7 @@ import {
 } from '../../lib/slide';
 import { tr, useLang } from '../../i18n';
 import { standbyNotice } from './standby';
+import { appJustStarted } from '../../lib/startScreen';
 
 /** One «Екран очищено» notice at a time (0.13.2): a new clear replaces the last one. */
 const CLEARED_NOTICE = 'screen-cleared';
@@ -83,6 +84,22 @@ export function useScreenSwitches({
       return;
     }
     takeCoverOff();
+  };
+  /**
+   * «Після запуску: Заставка» (1.28.0-beta.1, F1221-01): called when this window starts leading without having
+   * followed another (useLeaderTakeover) — «Заставка» over the kept slide, only at the app's start; L brings
+   * the last slide back. Asked every time, so the start is remembered even while the setting is «Останній кадр».
+   */
+  const coverAtStart = () => {
+    void appJustStarted().then((started) => {
+      if (!started || useSettings.getState().startScreen !== 'cover') return;
+      const now = liveSlideRef.current;
+      if (!leaderRef.current || now.cover) return;
+      // not as L does it: «live» stays off, so the selection the window restores next stays in the
+      // preview — live-follow would put the verse back over the cover
+      const cover = { text: appearance.coverText, image: appearance.coverImage };
+      pushLive(coverOver(now, cover, slideStyle, tr('Заставка')));
+    });
   };
   /** «Заставка» (with «Відлік» too) off: exactly the slide it covered, or an empty screen. */
   const takeCoverOff = () => {
@@ -216,6 +233,7 @@ export function useScreenSwitches({
     showQr,
     hideQr,
     coverToggle,
+    coverAtStart,
     takeCoverOff,
     afterToggle,
     hideToggle,

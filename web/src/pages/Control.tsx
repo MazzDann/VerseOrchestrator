@@ -633,6 +633,7 @@ export function Control() {
     showQr,
     hideQr,
     coverToggle,
+    coverAtStart,
     takeCoverOff,
     afterToggle,
     hideToggle,
@@ -1127,6 +1128,7 @@ export function Control() {
     pushLive,
     liveSlideRef,
     nextSlideRef,
+    atStart: coverAtStart,
   });
 
   // The hub (E26–E30): the control socket, the shared running order, «Запропонувати пульту»
