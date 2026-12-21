@@ -18,6 +18,7 @@ import {
   Box,
   Group,
   ActionIcon,
+  Badge,
   Loader,
   Button,
   Switch,
@@ -30,7 +31,7 @@ import { useDocOpen } from '../lib/documents';
 import { useDebouncedValue } from '@mantine/hooks';
 import { IconSearch, IconX } from '@tabler/icons-react';
 import { api, type SearchResult } from '../api';
-import { MEANING_PREFIX } from '@vo/shared';
+import { MEANING_PREFIX, namedBooks } from '@vo/shared';
 import { byMeaning, searchEnter } from '../lib/quickRef';
 import { splitPlaces } from '../lib/places';
 import { isScrolling } from '../lib/scrolling';
@@ -176,7 +177,13 @@ export function SearchPanel({
   const placesTyped = splitPlaces(prefix ? prefix.rest : query);
   // words found in the documents too (1.17.0-beta.2) — a few rows under the verses; a click
   // opens the document at that paragraph
-  const words = data?.kind === 'text' ? debounced.trim() : '';
+  // «1Ів! …», «Рим: …» (1.28.0-beta.4, F1221-03): the words without the books the library found
+  // «~ 1Ів: …» (Shift+Enter): the sign first, then the names — the library reads it so too (the review)
+  const sign = MEANING_PREFIX.exec(debounced);
+  const said = data?.inBooks
+    ? (namedBooks(sign ? debounced.slice(sign[0].length) : debounced)?.rest ?? debounced)
+    : debounced;
+  const words = data?.kind === 'text' ? said.trim() : '';
   const docHits = useQuery({
     queryKey: ['document-search', words],
     queryFn: () => api.searchDocuments(words),
@@ -232,12 +239,12 @@ export function SearchPanel({
   const terms = useMemo(
     () =>
       data?.kind === 'text'
-        ? debounced
+        ? said
             .replace(/["!-]/g, ' ')
             .split(/\s+/)
             .filter((w) => w.length >= 2)
         : [],
-    [debounced, data?.kind],
+    [said, data?.kind],
   );
 
   useEffect(() => {
@@ -347,10 +354,15 @@ export function SearchPanel({
                 ? tr('Пошук')
                 : data?.kind === 'meaning'
                   ? tr('За змістом: «{query}»', {
-                      query: debounced.replace(MEANING_PREFIX, '').trim(),
+                      query: said.replace(MEANING_PREFIX, '').trim(),
                     })
-                  : tr('Знайдено для «{query}»', { query: debounced.trim() })}
+                  : tr('Знайдено для «{query}»', { query: said.trim() })}
             </Text>
+            {data?.inBooks && (
+              <Badge size="sm" variant="light" style={{ flexShrink: 0 }} data-search-books>
+                {data.inBooks.join(', ')}
+              </Badge>
+            )}
             {isFetching && <Loader size="xs" />}
           </Group>
         )}
@@ -469,6 +481,11 @@ export function SearchPanel({
           {tr('Кілька місць на одному слайді: {list}. Натисніть Enter.', {
             list: placesTyped.join('; '),
           })}
+        </Text>
+      )}
+      {data?.notBook && (
+        <Text size="xs" c="dimmed" mt={6} data-search-not-book>
+          {tr('Книги «{name}» не знайдено — шукаю, як написано', { name: data.notBook })}
         </Text>
       )}
       {!placesTyped && (debounced.trim().length >= 2 || rows.length > 0) && (

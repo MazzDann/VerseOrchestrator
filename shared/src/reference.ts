@@ -56,3 +56,40 @@ export function parseReference(query: string): ParsedReference | null {
 
   return { bookToken, chapter, verseStart, verseEnd };
 }
+
+/** One book name as a query may start with: «Ів», «1Ів», «1 Кор», «Об'явл.» — one word, an ordinal before it. */
+const NAMED = String.raw`(?:[1-3]\s*)?\p{L}[\p{L}.'’]{0,11}`;
+const NAMED_AT_START = new RegExp(
+  String.raw`^\s*(${NAMED}(?:\s*,\s*${NAMED})*)\s*([!:~])\s*(.+)$`,
+  'su',
+);
+
+export interface NamedBooks {
+  /** as typed: «1Ів», «Рим» */
+  names: string[];
+  /** normalized like a reference's book token («1 ів»), what `book_names` is asked */
+  tokens: string[];
+  /** «!» or «~» after the names: by meaning; «:» — the words */
+  meaning: boolean;
+  /** the query without the names */
+  rest: string;
+}
+
+/**
+ * Books named at a query's start (1.28.0-beta.4, the users' F1221-03: «розмитий пошук … по поточній книзі, або як
+ * 1ів! Останній час»): «1Ів! останній час» or «1Ів ~ останній час» — by meaning in 1 John («!» and «~» are the
+ * meaning signs), «Рим: любов» — the words in Romans; a few books with commas: «Ів, 1Ів! світло». Only the syntax:
+ * the library says whether the names are books. Null when the query doesn't start with one.
+ */
+export function namedBooks(query: string): NamedBooks | null {
+  const m = NAMED_AT_START.exec(query);
+  if (!m) return null;
+  const names = m[1].split(/\s*,\s*/);
+  const tokens = names.map((n) => {
+    const ord = /^([1-3])\s*/.exec(n);
+    return normalizeForSearch(ord ? `${ord[1]} ${n.slice(ord[0].length)}` : n);
+  });
+  const rest = m[3].trim();
+  if (!rest || tokens.some((t) => t.replace(/^\d\s*/, '').length < 2)) return null;
+  return { names, tokens, meaning: m[2] !== ':', rest };
+}

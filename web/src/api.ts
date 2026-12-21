@@ -67,6 +67,9 @@ const SearchResponseSchema = z.object({
   suggestions: z.array(SearchResultSchema).optional(),
   /** «~ …» with no model, or no vectors for the translations asked (1.15.0-beta.2) */
   missing: z.enum(['model', 'vectors']).optional(),
+  /** the books named in the query (1.28.0-beta.4): «1Ів! …» → [«1 Івана»]; a name that is no book */
+  inBooks: z.array(z.string()).optional(),
+  notBook: z.string().optional(),
 });
 
 const StrongRefsSchema = z.object({

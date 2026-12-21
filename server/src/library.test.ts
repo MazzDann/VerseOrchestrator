@@ -220,6 +220,36 @@ describe('library queries (shared, engine-agnostic)', () => {
     expect(books(await lib.search('Ів 3:16', [1], { books: [[290, 290]] }))).toEqual([500]);
   });
 
+  it('a book named first (1.28.0-beta.4, F1221-03): «Іс: чотири», a few, a name that is no book', async () => {
+    const books = (r: Awaited<ReturnType<Library['search']>>) => [
+      ...new Set(r.results.map((x) => x.bookNumber)),
+    ];
+    const is = await lib.search('Іс: чотири', [1]);
+    expect(books(is)).toEqual([290]);
+    expect(is.inBooks).toEqual(['Ісая']);
+    // the named book wins over the kept «Де шукати»
+    expect(books(await lib.search('Іс: чотири', [1], { books: [[470, 999]] }))).toEqual([290]);
+    const two = await lib.search('Нав, Іс: чотири', [1]);
+    expect(books(two).sort((a, b) => a - b)).toEqual([60, 290]);
+    expect(two.inBooks).toEqual(['Ісус Навин', 'Ісая']);
+    // «Хтось» is no book: searched as typed, and said
+    const not = await lib.search('Хтось: чотири', [1]);
+    expect(not.notBook).toBe('Хтось');
+    expect(not.inBooks).toBeUndefined();
+    // a word inside a longer name is no book (the review): «Ісус» of «Ісус Навин»
+    expect((await lib.search('Ісус: чотири', [1])).notBook).toBe('Ісус');
+    // a typo is no book either: no fuzzy match here
+    expect((await lib.search('Ісая: чотири', [1])).inBooks).toEqual(['Ісая']);
+    expect((await lib.search('Ісаї: чотири', [1])).notBook).toBe('Ісаї');
+    // «!» after a name: by meaning in that book (no model in the fixture — it says so, not a word search)
+    const meant = await lib.search('Ів! любов', [1]);
+    expect(meant).toMatchObject({ kind: 'meaning', missing: 'model', inBooks: ['Від Івана'] });
+    expect(await lib.search('~ Ів: любов', [1])).toMatchObject({
+      kind: 'meaning',
+      inBooks: ['Від Івана'],
+    });
+  });
+
   it('optional tables absent → empty, not an error', async () => {
     expect(await lib.getCrossrefs(500, 3, 16)).toEqual([]);
     expect(await lib.getChapterCrossrefs(500, 3)).toEqual([]); // no table: none, no error
