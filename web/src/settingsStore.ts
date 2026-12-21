@@ -423,6 +423,10 @@ export type DisplayBack = 'return' | 'black' | 'clear';
 export const asDisplayBack = (v: unknown): DisplayBack =>
   v === 'black' || v === 'clear' ? v : 'return';
 
+/** Full-screen output windows in the desktop app: above all, or giving way to other programs (1.28.0-beta.2, F1221-05). */
+export type OutputOnTop = 'always' | 'yield';
+export const asOutputOnTop = (v: unknown): OutputOnTop => (v === 'yield' ? 'yield' : 'always');
+
 /** What the screen shows when the app starts (1.28.0-beta.1, F1221-01). */
 export type StartScreen = 'last' | 'cover';
 export const asStartScreen = (v: unknown): StartScreen => (v === 'cover' ? 'cover' : 'last');
@@ -599,6 +603,12 @@ interface SettingsState {
    */
   startScreen: StartScreen;
   setStartScreen: (v: StartScreen) => void;
+  /**
+   * «Поверх інших вікон» (1.28.0-beta.2, F1221-05/07): the desktop app's full-screen outputs above all ('always', as
+   * before) or giving way — a player opened full screen there stays over the show (lib/outputsOnTop.ts tells the shell)
+   */
+  outputOnTop: OutputOnTop;
+  setOutputOnTop: (v: OutputOnTop) => void;
   /** «Переносити рядки» in «Текст на екран» (1.22.0-beta.1, F1107-14): off — every Enter shows where it is */
   textWrap: boolean;
   setTextWrap: (v: boolean) => void;
@@ -1005,6 +1015,8 @@ export const useSettings = create<SettingsState>()(
       setDisplayBack: (v) => set({ displayBack: asDisplayBack(v) }),
       startScreen: 'last',
       setStartScreen: (v) => set({ startScreen: asStartScreen(v) }),
+      outputOnTop: 'always',
+      setOutputOnTop: (v) => set({ outputOnTop: asOutputOnTop(v) }),
       textWrap: true,
       setTextWrap: (v) => set({ textWrap: v !== false }),
       youtubeAccount: false,
@@ -1225,6 +1237,7 @@ export const useSettings = create<SettingsState>()(
           crossRefsShown: asCrossRefsShown(p.crossRefsShown),
           displayBack: asDisplayBack(p.displayBack),
           startScreen: asStartScreen(p.startScreen),
+          outputOnTop: asOutputOnTop(p.outputOnTop),
           windowsMenu: p.windowsMenu !== false,
           youtubeAccount: p.youtubeAccount === true,
           subheadings: p.subheadings !== false,

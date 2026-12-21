@@ -340,11 +340,31 @@ ipcMain.on('vo-output-yield', (e, on: unknown) => {
   const yielding = on === true;
   if (yielding) yieldingOutputs.add(w);
   else yieldingOutputs.delete(w);
-  w.setAlwaysOnTop(!yielding);
-  w.setSkipTaskbar(!yielding && !w.isMinimized());
+  w.setAlwaysOnTop(!yielding && !outputsGiveWay);
+  w.setSkipTaskbar(!yielding && !outputsGiveWay && !w.isMinimized());
 });
 /** the outputs that gave way to a video's own player (vo-output-yield): a restore leaves them so */
 const yieldingOutputs = new WeakSet<BrowserWindow>();
+/**
+ * «Поверх інших вікон: Поступатися іншим програмам» (1.28.0-beta.2, F1221-05/07 — the fifth time: «вікно показу
+ * закриває плеєр»): full-screen outputs are not above all and keep a taskbar button — a player opened full
+ * screen on that screen comes over the show and stays there; a new slide doesn't lift the show over it. The
+ * control window says it (`vo-outputs-on-top`) at its start and at each change.
+ */
+let outputsGiveWay = false;
+/** above all, out of the taskbar — unless the operator wants the outputs to give way, or a video's player has the screen */
+const onTop = (w: BrowserWindow) => !outputsGiveWay && !yieldingOutputs.has(w);
+ipcMain.on('vo-outputs-on-top', (e, mode: unknown) => {
+  if (!control || e.sender !== control.webContents) return;
+  outputsGiveWay = mode === 'yield';
+  for (const w of outputs) {
+    if (w.isDestroyed() || setAside.has(w) || displaced.has(w)) continue;
+    // full screen, or above all still (made full screen, out of it by F — review)
+    if (!fullscreenOutputs.has(w) && !w.isAlwaysOnTop()) continue;
+    w.setAlwaysOnTop(onTop(w));
+    w.setSkipTaskbar(onTop(w) && !w.isMinimized());
+  }
+});
 
 // F1107-03 (users, 2026-11-07): a full-screen output is out of the taskbar, so once minimized (Win+D,
 // Win+M, Win+↓) it had no button to come back from — «треба закрити й відкрити». Minimized, it gets
@@ -381,7 +401,7 @@ ipcMain.on('vo-output-restore', (e, asked: unknown) => {
   w.showInactive();
   if (w.isMinimized()) w.restore();
   // a full-screen output is above all again, out of the taskbar (it let go of both for «Звільнити екран»)
-  if (fullscreenOutputs.has(w) && !yieldingOutputs.has(w)) {
+  if (fullscreenOutputs.has(w) && onTop(w)) {
     w.setAlwaysOnTop(true);
     w.setSkipTaskbar(true);
   }
@@ -545,8 +565,8 @@ function openControl(): BrowserWindow {
       );
       Object.assign(options, place.bounds, {
         // a fullscreen output stays above the rest on its screen and out of the taskbar
-        alwaysOnTop: place.fullscreen,
-        skipTaskbar: place.fullscreen,
+        alwaysOnTop: place.fullscreen && !outputsGiveWay,
+        skipTaskbar: place.fullscreen && !outputsGiveWay,
       });
       pendingFullscreen.set(url, place.fullscreen);
     }
@@ -606,7 +626,15 @@ function openControl(): BrowserWindow {
     // «Поступитися екраном» (1.21.0-beta.7, F1024-08): track the output's REAL html-fullscreen state,
     // so a window that left fullscreen (the F key, a screen unplugged, a reload) drops out of the set
     // and is never forced always-on-top on un-yield. The initial requestFullscreen below adds it.
-    child.webContents.on('enter-html-full-screen', () => fullscreenOutputs.add(child));
+    child.webContents.on('enter-html-full-screen', () => {
+      fullscreenOutputs.add(child);
+      // made full screen later (F) while the outputs give way: not above all either (review). Not the other way:
+      // an F-full-screen window over the control window's own screen must not hold it for good
+      if (outputsGiveWay) {
+        child.setAlwaysOnTop(false);
+        child.setSkipTaskbar(false);
+      }
+    });
     child.webContents.on('leave-html-full-screen', () => fullscreenOutputs.delete(child));
     // F1107-03: minimized, a full-screen output shows in the taskbar; restored, it leaves it again
     // and is full-screen as before (Windows may drop the page's fullscreen on the way)
@@ -708,8 +736,9 @@ function returnOutput(w: BrowserWindow, d: Electron.Display): void {
   if (w.isMinimized()) w.restore();
   setAside.delete(w);
   w.showInactive();
-  w.setAlwaysOnTop(true);
-  w.setSkipTaskbar(true);
+  // not over a video's own player either (review)
+  w.setAlwaysOnTop(onTop(w));
+  w.setSkipTaskbar(onTop(w));
   void askFullscreen(w);
   // a Mac: a window just shown again may not be drawn yet, and its page's request is then lost — until
   // the window itself is full screen
