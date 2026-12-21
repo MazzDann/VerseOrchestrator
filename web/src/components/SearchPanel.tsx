@@ -38,6 +38,7 @@ import { useSearchRows } from '../lib/useSearchRows';
 import { searchWide } from '../lib/searchWide';
 import { useSettings } from '../settingsStore';
 import { N_, tr, useLang } from '../i18n';
+import { booksOf, useSearchWhere, WHERE, wherePrefix, type Where } from '../lib/searchWhere';
 
 export type SearchScope = 'current' | 'all';
 
@@ -104,25 +105,6 @@ interface Props {
   bookNumber: number | null;
 }
 
-type Where = 'all' | 'ot' | 'nt' | 'gospels' | 'book' | 'chosen';
-const WHERE: { id: Where; label: string }[] = [
-  { id: 'all', label: N_('Уся Біблія') },
-  { id: 'ot', label: N_('Старий Заповіт') },
-  { id: 'nt', label: N_('Новий Заповіт') },
-  { id: 'gospels', label: N_('Євангелія') },
-  { id: 'book', label: N_('Ця книга') },
-  { id: 'chosen', label: N_('Вибрані книги…') },
-];
-/** MyBible's book numbers: the Old Testament (with its other books) below 470, Matthew…John 470–500. */
-function booksOf(where: Where, book: number | null, chosen: number[]): [number, number][] {
-  if (where === 'ot') return [[1, 469]];
-  if (where === 'nt') return [[470, 999]];
-  if (where === 'gospels') return [[470, 500]];
-  if (where === 'book') return book != null ? [[book, book]] : [];
-  if (where === 'chosen') return chosen.map((n) => [n, n]);
-  return [];
-}
-
 /**
  * The results of the one search (1.8.12-beta.4, the author's calls; F3 / Ctrl+F = the main
  * translation, F4 = all): under the header's field while typing — references («бут 2 3», «Ів
@@ -148,7 +130,10 @@ export function SearchPanel({
   bookNumber,
 }: Props) {
   useLang();
-  const [debounced] = useDebouncedValue(query, 200);
+  const [typed] = useDebouncedValue(query, 200);
+  // «нз: любов» (1.28.0-beta.3): a scope for this query; the words searched are the rest
+  const prefix = wherePrefix(typed);
+  const debounced = prefix ? prefix.rest : typed;
   const [highlight, setHighlight] = useState(0);
   const keyed = useRef(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -159,22 +144,20 @@ export function SearchPanel({
   const setSearchPrefs = useSettings((s) => s.setSearch);
   const archived = useSettings((s) => s.archivedTranslations);
   const order = useSettings((s) => s.search.order);
-  /** where to look (F1205-14): for this search only — a narrowed search must not stay so unnoticed */
-  const [where, setWhere] = useState<Where>('all');
-  const [chosenBooks, setChosenBooks] = useState<string[]>([]);
-  // closed, or «Ця книга» with no book open: the whole Bible again, said so by the control
-  useEffect(() => {
-    if (!open || (where === 'book' && bookNumber == null)) setWhere('all');
-  }, [open, where, bookNumber]);
+  /** where to look (F1205-14): kept while the app runs, shown in the header's field (1.28.0-beta.3, F1221-02) */
+  const where = useSearchWhere((s) => s.where);
+  const setWhere = useSearchWhere((s) => s.setWhere);
+  const chosen = useSearchWhere((s) => s.chosen);
+  const setChosen = useSearchWhere((s) => s.setChosen);
+  const chosenBooks = useMemo(() => chosen.map(String), [chosen]);
+  // «Ця книга» with no book open looks in the whole Bible (the choice stays for the next book); a prefix wins
+  const looked: Where = prefix?.where ?? (where === 'book' && bookNumber == null ? 'all' : where);
   const bookList = useQuery({
     queryKey: ['books', primaryId],
     queryFn: () => api.books(primaryId!),
     enabled: open && primaryId != null && (where === 'chosen' || where === 'book'),
   });
-  const books = useMemo(
-    () => booksOf(where, bookNumber, chosenBooks.map(Number)),
-    [where, bookNumber, chosenBooks],
-  );
+  const books = useMemo(() => booksOf(looked, bookNumber, chosen), [looked, bookNumber, chosen]);
   const { data, isFetching, error, refetch } = useQuery({
     queryKey: ['search', debounced, scope, primaryId, inOrder, archived, books],
     // nothing in the main translation: the others (the author's call), then the archived
@@ -295,7 +278,7 @@ export function SearchPanel({
     // Ctrl+Enter on a reference: the field's goTo takes it — it adds to the verses on screen
     // (1.24.0-beta.2)
     if (enter?.show && data?.kind === 'reference') return false;
-    if (enter && rows[highlight] && debounced === query) {
+    if (enter && rows[highlight] && typed === query) {
       e.preventDefault();
       pick(rows[highlight].r, enter);
       return true;
@@ -424,7 +407,7 @@ export function SearchPanel({
               label: b.longName,
             }))}
             value={chosenBooks}
-            onChange={setChosenBooks}
+            onChange={(v) => setChosen(v.map(Number))}
             searchable
             clearable
             comboboxProps={{ withinPortal: true }}

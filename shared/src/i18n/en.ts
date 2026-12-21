@@ -2370,6 +2370,11 @@ export const EN: Record<string, string> = {
   'Ця книга': 'This book',
   'Вибрані книги…': 'Chosen books…',
   'Виберіть книги': 'Choose books',
+  // the narrowed search in the header's field (1.28.0-beta.3)
+  СЗ: 'OT',
+  НЗ: 'NT',
+  'Вибрані книги': 'Chosen books',
+  'Шукати в усій Біблії': 'Look in the whole Bible',
   'За Біблією': 'Bible order',
   'За збігом': 'Best match',
   'Порядок знайденого': 'Order of the results',
