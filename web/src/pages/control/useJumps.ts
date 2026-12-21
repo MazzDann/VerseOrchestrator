@@ -19,6 +19,7 @@ import { profilesQuery } from '../../lib/passageLines';
 import { remapPlace } from '../../lib/remapPlace';
 import { isFormField } from '../../lib/keyScroll';
 import { tr } from '../../i18n';
+import { scopedQuery } from '../../lib/searchWhere';
 
 type Jumpable = {
   translationId: number;
@@ -188,7 +189,9 @@ export function useJumps({
   // Quick jump bar: resolve a reference/text query and jump to the first hit.
   // `show`: and put it on screen (⌘↩ / Ctrl+Enter in the field, Mac check of 1.9.0)
   const goTo = async (q: string, opts?: { show?: boolean }) => {
-    const query = q.trim();
+    // «нз: любов» and «Де шукати» (1.28.0-beta.3): the same books as the results under the field
+    const { rest, books } = scopedQuery(q.trim(), bookNumber);
+    const query = rest.trim();
     if (!query || primaryId == null) return;
     // numbers only («3:16», «16»): a place in the open book (1.4.0)
     if (parseQuickRef(query) && bookNumber != null) {
@@ -197,9 +200,12 @@ export function useJumps({
     }
     try {
       // the main translation first; with nothing there, the others (the author's call, 1.8.12-beta.4)
-      let res = await api.search(query, [primaryId]);
+      let res = await api.search(query, [primaryId], { books });
       if (res.results.length === 0)
-        res = await api.search(query, [], { skip: useSettings.getState().archivedTranslations });
+        res = await api.search(query, [], {
+          skip: useSettings.getState().archivedTranslations,
+          books,
+        });
       if (res.results.length > 0) {
         // ⌘↩ / Ctrl+Enter on words found elsewhere: there, as from the results (1.13.0-beta.2)
         jumpTo(res.results[0], {

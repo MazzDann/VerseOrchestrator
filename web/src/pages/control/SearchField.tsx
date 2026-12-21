@@ -5,7 +5,8 @@ import { formatCombo } from '../../hotkeys';
 import { byMeaning, searchEnter } from '../../lib/quickRef';
 import { useSettings } from '../../settingsStore';
 import { tr, useLang } from '../../i18n';
-import { useSearchWhere, whereShort } from '../../lib/searchWhere';
+import { lookedIn, useSearchWhere, whereShort } from '../../lib/searchWhere';
+import { useStore } from '../../store';
 
 /**
  * The one search field (1.8.12-beta.4): references go, words show results under it. Its own
@@ -40,7 +41,9 @@ export function SearchField({
   // a narrowed search said in the field itself (1.28.0-beta.3, F1221-02): «НЗ ×» — × looks in the whole Bible again
   const where = useSearchWhere((s) => s.where);
   const chosen = useSearchWhere((s) => s.chosen.length);
-  const narrowed = whereShort(where, chosen);
+  const book = useStore((s) => s.bookNumber);
+  // «Ця книга» with no book open searches the whole Bible — the chip says nothing then
+  const narrowed = whereShort(lookedIn(where, book), chosen);
   /**
    * The field's keys: the results panel's first (↑ ↓ Enter Esc); Enter else goes (a reference,
    * numbers in the open book, the first hit); Esc clears; in an EMPTY field the arrows and
@@ -105,7 +108,7 @@ export function SearchField({
       onChange={(e) => setValue(e.currentTarget.value)}
       onKeyDown={onKey}
       leftSection={<IconSearch size={14} />}
-      rightSectionWidth={narrowed ? 'auto' : undefined}
+      rightSectionWidth={narrowed ? 96 : undefined}
       rightSectionPointerEvents="all"
       rightSection={
         narrowed ? (

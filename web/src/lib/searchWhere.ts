@@ -79,6 +79,27 @@ export const useSearchWhere = create<WhereState>()(
   ),
 );
 
+/** Where a query is looked for: its prefix first; «Ця книга» with no book open is the whole Bible (the choice stays). */
+export function lookedIn(where: Where, book: number | null, typed?: Where): Where {
+  return typed ?? (where === 'book' && book == null ? 'all' : where);
+}
+
+/**
+ * The query without its prefix and the books it is looked for in — the results panel and the field's Enter share it
+ * (the review of 1.28.0-beta.3: Enter searched «нз: любов» as those very words, in the whole Bible).
+ */
+export function scopedQuery(
+  q: string,
+  book: number | null,
+): { rest: string; books: [number, number][] } {
+  const prefix = wherePrefix(q);
+  const { where, chosen } = useSearchWhere.getState();
+  return {
+    rest: prefix ? prefix.rest : q,
+    books: booksOf(lookedIn(where, book, prefix?.where), book, chosen),
+  };
+}
+
 /** The short name the header's chip shows for a narrowed search ('' = the whole Bible). */
 export function whereShort(where: Where, chosen: number): string {
   if (where === 'ot') return N_('СЗ');
