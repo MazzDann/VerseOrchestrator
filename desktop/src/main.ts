@@ -358,8 +358,9 @@ ipcMain.on('vo-outputs-on-top', (e, mode: unknown) => {
   if (!control || e.sender !== control.webContents) return;
   outputsGiveWay = mode === 'yield';
   for (const w of outputs) {
-    if (w.isDestroyed() || !fullscreenOutputs.has(w) || setAside.has(w) || displaced.has(w))
-      continue;
+    if (w.isDestroyed() || setAside.has(w) || displaced.has(w)) continue;
+    // full screen, or above all still (made full screen, out of it by F — review)
+    if (!fullscreenOutputs.has(w) && !w.isAlwaysOnTop()) continue;
     w.setAlwaysOnTop(onTop(w));
     w.setSkipTaskbar(onTop(w) && !w.isMinimized());
   }
@@ -611,7 +612,15 @@ function openControl(): BrowserWindow {
     // «Поступитися екраном» (1.21.0-beta.7, F1024-08): track the output's REAL html-fullscreen state,
     // so a window that left fullscreen (the F key, a screen unplugged, a reload) drops out of the set
     // and is never forced always-on-top on un-yield. The initial requestFullscreen below adds it.
-    child.webContents.on('enter-html-full-screen', () => fullscreenOutputs.add(child));
+    child.webContents.on('enter-html-full-screen', () => {
+      fullscreenOutputs.add(child);
+      // made full screen later (F) while the outputs give way: not above all either (review). Not the other way:
+      // an F-full-screen window over the control window's own screen must not hold it for good
+      if (outputsGiveWay) {
+        child.setAlwaysOnTop(false);
+        child.setSkipTaskbar(false);
+      }
+    });
     child.webContents.on('leave-html-full-screen', () => fullscreenOutputs.delete(child));
     // F1107-03: minimized, a full-screen output shows in the taskbar; restored, it leaves it again
     // and is full-screen as before (Windows may drop the page's fullscreen on the way)
@@ -713,8 +722,9 @@ function returnOutput(w: BrowserWindow, d: Electron.Display): void {
   if (w.isMinimized()) w.restore();
   setAside.delete(w);
   w.showInactive();
-  w.setAlwaysOnTop(!outputsGiveWay);
-  w.setSkipTaskbar(!outputsGiveWay);
+  // not over a video's own player either (review)
+  w.setAlwaysOnTop(onTop(w));
+  w.setSkipTaskbar(onTop(w));
   void askFullscreen(w);
   // a Mac: a window just shown again may not be drawn yet, and its page's request is then lost — until
   // the window itself is full screen
