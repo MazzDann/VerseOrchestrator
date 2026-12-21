@@ -89,7 +89,7 @@ const PAGE = {
   preload: PRELOAD,
   autoplayPolicy: 'no-user-gesture-required' as const,
   // this shell puts a reloaded full-screen window back full screen (1.25.3, preload.cts)
-  additionalArguments: ['--vo-reload-fullscreen', '--vo-keeps-settings'],
+  additionalArguments: ['--vo-reload-fullscreen', '--vo-keeps-settings', '--vo-settings-ready'],
 };
 
 /** Node for the launcher: the release's own (app/node), VO_NODE, else the one on PATH. */
@@ -414,6 +414,12 @@ let settings: BrowserWindow | null = null;
 let keepSettings = false;
 /** it was drawn and shown once: till then nothing but its own drawing shows it */
 let settingsSeen = false;
+/**
+ * 1.27.1 (F1221-06: «дьоргається, бо складається в реальному часі»): the control page makes the settings window
+ * ahead, hidden (`vohidden=1`) — drawn, it stays hidden till it is asked for (`vo-show-settings`)
+ */
+let settingsPrepared = false;
+let settingsWanted = true;
 
 /**
  * The settings window shown again (1.26.0-beta.1, the author: made anew at every opening). Its page has the
@@ -427,7 +433,10 @@ ipcMain.handle('vo-show-settings', async (e, box: unknown) => {
     w.destroy();
     return false;
   }
-  if (!settingsSeen) return true; // on its way: it shows itself when it is drawn
+  if (!settingsSeen) {
+    settingsWanted = true; // on its way: it shows itself when it is drawn
+    return true;
+  }
   if (!w.isVisible()) {
     const b = box as Partial<Rectangle> | null;
     const whole = [b?.x, b?.y, b?.width, b?.height].every((n) => Number.isFinite(n));
@@ -505,6 +514,7 @@ function openControl(): BrowserWindow {
     if (kind === 'settings') {
       const f = featureRect(features);
       keepSettings = /(^|,)vokeep=1(,|$)/.test(features);
+      settingsPrepared = keepSettings && /(^|,)vohidden=1(,|$)/.test(features);
       if (settings && !settings.isDestroyed()) settings.destroy();
       return {
         action: 'allow',
@@ -548,6 +558,8 @@ function openControl(): BrowserWindow {
     if (kind === 'settings') {
       settings = child;
       settingsSeen = false;
+      settingsWanted = !settingsPrepared;
+      settingsPrepared = false;
       // hidden, not gone (1.26.0-beta.1): opened again it is there at once, as it was left
       child.on('close', (e) => {
         if (!keepSettings || quitting || win.isDestroyed() || child.webContents.isCrashed()) return;
@@ -571,6 +583,8 @@ function openControl(): BrowserWindow {
       const reveal = () => {
         if (child.isDestroyed() || settingsSeen || settings !== child) return;
         settingsSeen = true;
+        // made ahead: drawn and kept hidden, as one closed by the operator
+        if (!settingsWanted) return;
         child.show();
         child.focus();
       };
