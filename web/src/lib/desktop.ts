@@ -38,6 +38,11 @@ export const settingsWindowOn = (choice: boolean | null): boolean => choice ?? i
  * The desktop shell that keeps the settings window hidden (1.26.0-beta.1) shows it again; null elsewhere — a
  * browser, an older shell — where a closed window is gone.
  */
+/** 1.27.1 (F1221-06): the running shell keeps a settings window made ahead hidden till it is asked for. */
+export const settingsAheadOk = (): boolean =>
+  (window as unknown as { voDesktop?: { settingsReady?: boolean } }).voDesktop?.settingsReady ===
+    true && showKeptSettings() !== null;
+
 export const showKeptSettings = ():
   | ((box: { x: number; y: number; width: number; height: number }) => Promise<boolean>)
   | null =>
@@ -63,6 +68,14 @@ export function desktopOutputYield(on: boolean): void {
  * «Звільнити екран» (1.27.0-beta.7, F1205-02): the output windows get out of the way of another program's player, till the
  * next slide or «Вікно показу». False: not the desktop app (a browser can't move its windows), or a shell before it.
  */
+/** «Поверх інших вікон» (1.28.0-beta.2): the running shell can be told; false = an older shell (or a browser). */
+export function desktopOutputsOnTop(mode?: 'always' | 'yield'): boolean {
+  const d = (window as unknown as { voDesktop?: { outputsOnTop?: (m: string) => void } }).voDesktop;
+  if (!d?.outputsOnTop) return false;
+  if (mode) d.outputsOnTop(mode);
+  return true;
+}
+
 export function desktopOutputsAside(): boolean {
   const d = (window as unknown as { voDesktop?: { outputsAside?: () => void } }).voDesktop;
   if (!d?.outputsAside) return false;

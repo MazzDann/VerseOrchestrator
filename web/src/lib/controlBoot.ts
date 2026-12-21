@@ -1,8 +1,10 @@
 import { isLoopbackHost, lookAgain, probe, useServer } from '../serverStore';
 import { useDataSource } from '../dataSourceStore';
 import { localEngine } from './engine';
+import { startOutputsOnTop } from './outputsOnTop';
 import { restoreLocalSegments } from './engine/restore';
 import { startUiStateSync, watchLocalEdits } from './uiState';
+import { prepareSettingsWindow } from '../openPresenter';
 
 /**
  * The control window's start (0.12.1: loaded only on its own page, so the phones and the output
@@ -17,6 +19,8 @@ import { startUiStateSync, watchLocalEdits } from './uiState';
  * ask it.
  */
 export async function bootControl(reread: () => void = () => {}): Promise<void> {
+  // the desktop app's outputs above all or giving way (1.28.0-beta.2) — before any output opens
+  startOutputsOnTop();
   const found = await probe();
   if (found === 'up') {
     if (!(await settleHere())) return;
@@ -38,6 +42,8 @@ export async function bootControl(reread: () => void = () => {}): Promise<void> 
   }
   // «у браузері» chosen: its segments now; else (the server being looked for) a no-op
   restoreLocalSegments();
+  // the settings window made ahead, hidden (1.27.1, F1221-06) — once the start's own work is done
+  window.setTimeout(prepareSettingsWindow, 2500);
   await localEngine.whenReady();
 }
 

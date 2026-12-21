@@ -21,10 +21,16 @@ contextBridge.exposeInMainWorld('voDesktop', {
   outputRestore: (asked?: boolean): void => {
     ipcRenderer.send('vo-output-restore', asked);
   },
+  // 1.28.0-beta.2 (F1221-05): «Поверх інших вікон» — 'always' (above all, as before) or 'yield' (other programs come over)
+  outputsOnTop: (mode: 'always' | 'yield'): void => {
+    ipcRenderer.send('vo-outputs-on-top', mode === 'yield' ? 'yield' : 'always');
+  },
   // 1.27.0-beta.7 (F1205-02): «Звільнити екран» — the control window asks every output to get out of the way
   outputsAside: (): void => {
     ipcRenderer.send('vo-outputs-aside');
   },
+  // 1.27.1 (F1221-06): the shell keeps a settings window made ahead hidden (`vohidden=1`) — said by the running shell
+  settingsReady: process.argv.includes('--vo-settings-ready'),
   // 1.26.0-beta.1: the settings window is hidden at its close, not gone — shown again at a place
   ...(process.argv.includes('--vo-keeps-settings')
     ? {
