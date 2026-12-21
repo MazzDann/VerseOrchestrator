@@ -1467,6 +1467,13 @@ export const EN: Record<string, string> = {
   'Лише коли застосунок запускається. Перезавантаження вікна посеред показу не змінює того, що на екрані. Клавіша «Заставка» повертає останній кадр.':
     'Only when the app starts. Reloading a window during a show does not change what is on screen. The “Cover” key brings the last frame back.',
   'Останній кадр': 'The last frame',
+  // full-screen outputs above all or giving way (1.28.0-beta.2)
+  'Поверх інших вікон': 'Above other windows',
+  'Плеєр чи інша програма, відкриті на весь екран на екрані показу, лишаються поверх показу, і новий слайд їх не перекриває. Щоб повернути показ — «Вікно показу» або кнопка на панелі задач.':
+    'A player or another program opened full screen on the show’s screen stays over the show, and a new slide doesn’t cover it. To bring the show back — “Presentation window” or its taskbar button.',
+  'Вікно показу на весь екран завжди поверх інших вікон. Щоб показати відео в іншій програмі — «Вікна» → «Звільнити екран».':
+    'A full-screen presentation window is always above other windows. To show a video in another program — “Windows” → “Free the screen”.',
+  'Поступатися іншим програмам': 'Give way to other programs',
   // F5 in the desktop app (1.24.0-beta.2)
   'Відкрити вікно показу на другому екрані — як F5 у презентаціях':
     'Open the presentation window on the second screen — like F5 in presentations',

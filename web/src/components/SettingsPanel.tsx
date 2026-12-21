@@ -45,7 +45,7 @@ import {
   type SettingsSectionId,
 } from '../lib/settingsSearch';
 import { SettingsNav, ThemeHeading } from './SettingsNav';
-import { inDesktop, outputAtStartOn, settingsWindowOn } from '../lib/desktop';
+import { desktopOutputsOnTop, inDesktop, outputAtStartOn, settingsWindowOn } from '../lib/desktop';
 import { notifications } from '@mantine/notifications';
 import {
   useSettings,
@@ -64,6 +64,7 @@ import {
   type CrossRefsShown,
   type DisplayBack,
   type StartScreen,
+  type OutputOnTop,
   type VerseFieldPlacement,
 } from '../settingsStore';
 import type { SlideTransition } from '../presenterBus';
@@ -162,6 +163,7 @@ export function SettingsPanel({ onDetach }: { onDetach?: () => void } = {}) {
   const setChapterSize = useSettings((s) => s.setChapterSize);
   const autoOutput = outputAtStartOn(useSettings((s) => s.outputAtStart));
   const startScreen = useSettings((s) => s.startScreen);
+  const outputOnTop = useSettings((s) => s.outputOnTop);
   const settingsAsWindow = settingsWindowOn(useSettings((s) => s.settingsWindow));
   const setSettingsAsWindow = useSettings((s) => s.setSettingsWindow);
   const setAutoOutput = useSettings((s) => s.setOutputAtStart);
@@ -1026,6 +1028,30 @@ export function SettingsPanel({ onDetach }: { onDetach?: () => void } = {}) {
                   allowDeselect={false}
                   comboboxProps={{ withinPortal: true }}
                 />
+                {/* 1.28.0-beta.2 (F1221-05/07): the desktop app's full-screen outputs give way to other programs */}
+                {desktopOutputsOnTop() && (
+                  <Select
+                    size="xs"
+                    label={tr('Поверх інших вікон')}
+                    description={
+                      outputOnTop === 'yield'
+                        ? tr(
+                            'Плеєр чи інша програма, відкриті на весь екран на екрані показу, лишаються поверх показу, і новий слайд їх не перекриває. Щоб повернути показ — «Вікно показу» або кнопка на панелі задач.',
+                          )
+                        : tr(
+                            'Вікно показу на весь екран завжди поверх інших вікон. Щоб показати відео в іншій програмі — «Вікна» → «Звільнити екран».',
+                          )
+                    }
+                    data={[
+                      { value: 'always', label: tr('Завжди') },
+                      { value: 'yield', label: tr('Поступатися іншим програмам') },
+                    ]}
+                    value={outputOnTop}
+                    onChange={(v) => v && useSettings.getState().setOutputOnTop(v as OutputOnTop)}
+                    allowDeselect={false}
+                    comboboxProps={{ withinPortal: true }}
+                  />
+                )}
                 {/* 1.24.0-beta.2 (the author): a 2nd screen plugged back in — the desktop app only */}
                 {inDesktop() && (
                   <Select

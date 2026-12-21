@@ -1,6 +1,7 @@
 import { isLoopbackHost, lookAgain, probe, useServer } from '../serverStore';
 import { useDataSource } from '../dataSourceStore';
 import { localEngine } from './engine';
+import { startOutputsOnTop } from './outputsOnTop';
 import { restoreLocalSegments } from './engine/restore';
 import { startUiStateSync, watchLocalEdits } from './uiState';
 
@@ -17,6 +18,8 @@ import { startUiStateSync, watchLocalEdits } from './uiState';
  * ask it.
  */
 export async function bootControl(reread: () => void = () => {}): Promise<void> {
+  // the desktop app's outputs above all or giving way (1.28.0-beta.2) — before any output opens
+  startOutputsOnTop();
   const found = await probe();
   if (found === 'up') {
     if (!(await settleHere())) return;
