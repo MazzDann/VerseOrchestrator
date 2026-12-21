@@ -15,7 +15,7 @@ import {
   type ScreenInfo,
 } from './lib/screens';
 import { delegateFullscreen } from './lib/fullscreen';
-import { inDesktop, showKeptSettings } from './lib/desktop';
+import { inDesktop, settingsAheadOk, settingsWindowOn, showKeptSettings } from './lib/desktop';
 import { watchOpenedAsTab } from './lib/tabNotice';
 import { useSettings } from './settingsStore';
 import { SETTINGS_WINDOW_KEY, settingsWindowBox } from './lib/panelBox';
@@ -405,6 +405,22 @@ export async function openSettingsWindow(
     `popup,${showKeptSettings() ? 'vokeep=1,' : ''}width=${box.width},height=${box.height},left=${box.left},top=${box.top}`,
   );
   return settingsWin;
+}
+
+/**
+ * 1.27.1 (F1221-06: the settings window «дьоргається, бо складається в реальному часі»): in the desktop app the
+ * control window makes it ahead, hidden — the first opening only shows it, drawn. Only where the running shell
+ * keeps such a window hidden (`vohidden=1`, settingsAheadOk): an older shell would show it at the start.
+ */
+export function prepareSettingsWindow(): void {
+  if (!settingsAheadOk() || !settingsWindowOn(useSettings.getState().settingsWindow)) return;
+  if (settingsWin && !settingsWin.closed) return;
+  const box = ownSettingsBox();
+  settingsWin = window.open(
+    `${location.origin}/settings`,
+    'vo-settings',
+    `popup,vokeep=1,vohidden=1,width=${box.width},height=${box.height},left=${box.left},top=${box.top}`,
+  );
 }
 
 /** Where the settings window opens by itself: the size kept, centred over this window (lib/panelBox.ts). */

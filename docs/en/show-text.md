@@ -278,6 +278,12 @@ After a start the screen shows the last frame, as before. To see the cover inste
 app starts: reloading a window during a show changes nothing. The L key takes the cover away and brings the
 last frame back.
 
+A video in another program (a player full screen on the show’s screen). In the app a full-screen presentation
+window stays above all windows. To let the player be seen, choose **Windows** → **Free the screen**: the output
+windows minimize and come back with the next slide. To have it so always, choose **Settings** → **Presentation
+window** → **Above other windows** → **Give way to other programs**: the player stays over the show, and a new
+slide doesn’t cover it. The **Presentation window** button or its taskbar button brings the show back.
+
 In an output window:
 
 - to make it full screen, click in it or press F;
