@@ -29,6 +29,8 @@ contextBridge.exposeInMainWorld('voDesktop', {
   outputsAside: (): void => {
     ipcRenderer.send('vo-outputs-aside');
   },
+  // 1.27.1 (F1221-06): the shell keeps a settings window made ahead hidden (`vohidden=1`) — said by the running shell
+  settingsReady: process.argv.includes('--vo-settings-ready'),
   // 1.26.0-beta.1: the settings window is hidden at its close, not gone — shown again at a place
   ...(process.argv.includes('--vo-keeps-settings')
     ? {

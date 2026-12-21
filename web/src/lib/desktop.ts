@@ -38,6 +38,11 @@ export const settingsWindowOn = (choice: boolean | null): boolean => choice ?? i
  * The desktop shell that keeps the settings window hidden (1.26.0-beta.1) shows it again; null elsewhere — a
  * browser, an older shell — where a closed window is gone.
  */
+/** 1.27.1 (F1221-06): the running shell keeps a settings window made ahead hidden till it is asked for. */
+export const settingsAheadOk = (): boolean =>
+  (window as unknown as { voDesktop?: { settingsReady?: boolean } }).voDesktop?.settingsReady ===
+    true && showKeptSettings() !== null;
+
 export const showKeptSettings = ():
   | ((box: { x: number; y: number; width: number; height: number }) => Promise<boolean>)
   | null =>
