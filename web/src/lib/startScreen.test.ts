@@ -20,6 +20,14 @@ describe('firstAfterStart', () => {
     expect(firstAfterStart('b2', local, store())).toBe(true);
   });
 
+  it('a tab that led already is no start, even under a new boot (a restart mid-show reloads it)', () => {
+    const local = store();
+    const tab = store();
+    expect(firstAfterStart('a1', local, tab)).toBe(true);
+    expect(firstAfterStart('b2', local, tab)).toBe(false);
+    expect(local.data.get(KEY_STARTED_BOOT)).toBe('b2');
+  });
+
   it('without a server, a tab counts once', () => {
     const session = store();
     expect(firstAfterStart(null, store(), session)).toBe(true);
