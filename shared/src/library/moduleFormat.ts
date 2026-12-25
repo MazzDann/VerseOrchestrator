@@ -154,6 +154,32 @@ export function cleanAbbr(rawAbbr: string, title: string): string {
   return label || rawAbbr;
 }
 
+/** The text formats by their names (formats/moduleText.ts TextFormat). */
+const FORMAT_NAME: Record<string, string> = {
+  usfm: 'USFM',
+  osis: 'OSIS',
+  zefania: 'Zefania',
+  vpl: 'VPL',
+};
+
+/**
+ * An abbreviation no other translation has: the app tells translations apart by it (the archive, the
+ * ones picked). One translation in two formats («abc_usfm.zip», «abc_vpl.zip») gets the second's
+ * format after its name — «abc VPL», then «abc VPL 2».
+ */
+export function distinctAbbr(
+  abbr: string,
+  taken: ReadonlySet<string>,
+  format?: string | null,
+): string {
+  if (!taken.has(abbr)) return abbr;
+  const named = format ? `${abbr} ${FORMAT_NAME[format] ?? format}` : abbr;
+  if (!taken.has(named)) return named;
+  let n = 2;
+  while (taken.has(`${named} ${n}`)) n++;
+  return `${named} ${n}`;
+}
+
 export interface BibleMeta {
   description: string;
   language: string;
@@ -403,6 +429,10 @@ export function convertModule(
     id: number;
     /** a Bible's own notes (a text module's footnotes) come in too, as commentaries */
     notes?: boolean;
+    /** the text format it was in; none for a .SQLite3 */
+    format?: string | null;
+    /** the translations the library already has: the same module keeps its name, another gets its own */
+    loaded?: readonly { id: number; abbr: string }[];
   },
 ): Converted {
   const tables = src
@@ -434,7 +464,14 @@ export function convertModule(
     if (verses.length >= DROPPED_VERSE_STRIDE) {
       throw new ModuleError(N_('Забагато віршів у модулі ({n})'), { n: verses.length });
     }
-    const abbr = cleanAbbr(label, meta.description);
+    const loaded = opts.loaded ?? [];
+    const abbr =
+      loaded.find((t) => t.id === id)?.abbr ??
+      distinctAbbr(
+        cleanAbbr(label, meta.description),
+        new Set(loaded.map((t) => t.abbr)),
+        opts.format,
+      );
     bulk(
       out,
       'translations',

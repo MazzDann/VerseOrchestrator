@@ -94,7 +94,9 @@ A text file can be inside a `.zip` too. The app tells the format of `.xml`, `.tx
 by their content. Several USFM books dragged together, or a folder of them, become one translation.
 Footnotes are shown on the **Context** tab under the translation's name. Verse numbering (the Psalms
 included) stays as it is in the file: next to a translation that numbers differently, the app matches
-the places itself. Books the app doesn't know are left out and named.
+the places itself. Books the app doesn't know are left out and named. If a file's name matches a
+translation you already have (`abc_usfm.zip` and `abc_vpl.zip`), the second one gets its format in
+the name: "abc VPL".
 
 Whoever adds a file is responsible for the rights to it.
 

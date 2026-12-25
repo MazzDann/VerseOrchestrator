@@ -27,8 +27,9 @@ export interface ParsedModule {
   skipped: string[];
 }
 
-/** Text as it may stand among tags: a «<» of its own would open one. */
-const escapeText = (s: string) => s.replace(/</g, '‹').replace(/>/g, '›');
+/** Text as it may stand among tags: a «<» of its own would open one; a paragraph's «¶» is no word. */
+const escapeText = (s: string) =>
+  /[<>¶]/.test(s) ? s.replace(/</g, '‹').replace(/>/g, '›').replace(/¶/g, ' ') : s;
 const squash = (s: string) => s.replace(/\s+/g, ' ').trim();
 
 interface Verse {

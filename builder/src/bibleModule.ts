@@ -5,6 +5,7 @@ import {
   type BibleMeta,
   type ModuleNote,
   type Subheading,
+  type TextFormat,
 } from '@vo/shared';
 import { readTextModule } from '@vo/shared/modules-node';
 
@@ -34,6 +35,8 @@ export interface BibleModule {
   notes: ModuleNote[];
   /** book codes of a text module the library has no number for: left out */
   skipped: string[];
+  /** the text format it is in; null for a .SQLite3 */
+  format: TextFormat | null;
 }
 
 function fromText(path: string): BibleModule {
@@ -55,6 +58,7 @@ function fromText(path: string): BibleModule {
     subheadings: m.subheadings,
     notes: m.notes,
     skipped: m.skipped,
+    format: m.format,
   };
 }
 
@@ -109,6 +113,7 @@ export function readModule(path: string): BibleModule | null {
       ),
       notes: [],
       skipped: [],
+      format: null,
     };
   } finally {
     db.close();
