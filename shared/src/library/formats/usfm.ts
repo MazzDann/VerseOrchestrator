@@ -23,6 +23,10 @@ const MARKER = /\\(\+?)([a-z]+\d*(?:-\d+)?)(\*)?|\\\*/gi;
 /** A milestone: `\zaln-s |…\*`, `\qt-e\*`. */
 const MILESTONE = /\\([a-z]+\d*)-([se])\s*([^\\]*)\\\*/iy;
 
+/** The shortest of the names a book has; of two as short, the first. */
+const shortest = (...names: (string | undefined)[]): string | undefined =>
+  names.reduce((a, b) => (b && (!a || b.length < a.length) ? b : a), undefined);
+
 const clean = (s: string) => s.replace(/~/g, ' ').replace(/\/\//g, ' ');
 const STRONG = /(?:^|[\s|])(?:x-)?strong\s*=\s*"([^"]*)"/i;
 const WHO_JESUS = /(?:^|[\s|])who\s*=\s*"jesus"/i;
@@ -84,7 +88,8 @@ class UsfmReader {
     const n = this.names;
     if (this.book !== null)
       this.out.name(this.book, {
-        short: n.toc3 || n.h || n.toc2,
+        // no abbreviation in the file: the running header (`\h`) may be the whole title in capitals
+        short: n.toc3 || shortest(n.h, n.toc2),
         long: n.toc2 || n.h || n.toc1 || n.mt || n.mt1,
       });
   }

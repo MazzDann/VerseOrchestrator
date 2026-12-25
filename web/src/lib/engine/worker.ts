@@ -395,6 +395,11 @@ async function convert(name: string, bytes: ArrayBuffer): Promise<Omit<ConvertRe
   if (!isSqlite(head) && !text) throw new Error(NOT_SQLITE);
   const s3 = await init();
   const id = droppedId(moduleHash(head, text !== null)); // before deserialize() touches the header
+  // a translation of another file under the same name: this one gets a name of its own
+  const had = (await query('all', 'SELECT id, abbr FROM translations', [])) as {
+    id: number;
+    abbr: string;
+  }[];
   const src = new s3.oo1.DB(':memory:');
   let skipped: string[] = [];
   try {
@@ -417,6 +422,8 @@ async function convert(name: string, bytes: ArrayBuffer): Promise<Omit<ConvertRe
           fileName: name,
           id,
           notes: text !== null,
+          format: text,
+          loaded: had,
         });
       });
       const img = s3.capi.sqlite3_js_db_export(out);

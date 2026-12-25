@@ -45,6 +45,8 @@ beforeAll(() => {
     path.join(modules, 'abc_usfm.zip'),
     zipSync({ 'GEN.usfm': strToU8(usfm('GEN', 'Zip')) }),
   );
+  // the same translation in another format (1.28.1)
+  fs.writeFileSync(path.join(modules, 'abc_vpl.txt'), 'GEN 1:1 Zip\n');
   fs.writeFileSync(path.join(modules, 'o.osis.xml'), OSIS);
   fs.writeFileSync(path.join(modules, 'z.xml'), ZEFANIA);
   fs.writeFileSync(path.join(modules, 'v.txt'), 'GEN 1:1 In the beginning\nQQQ 1:1 Lost\n');
@@ -86,10 +88,12 @@ const sync = (db: Database.Database): SyncConn => ({
 describe('text modules in modules/ → library.db', () => {
   it('a file of each format and a folder of books are translations; other files are not', async () => {
     const all = await createLibrary(driver(lib)).getTranslations();
-    expect(all.map((t) => t.abbr).sort()).toEqual(['Folder', 'abc', 'o', 'v', 'z']);
+    expect(all.map((t) => t.abbr).sort()).toEqual(['Folder', 'abc', 'abc VPL', 'o', 'v', 'z']);
+    expect(all.find((t) => t.abbr === 'abc VPL')).toMatchObject({ title: 'abc VPL' });
     expect(listTextModules(path.join(dir, 'modules'))).toEqual([
       'Folder',
       'abc_usfm.zip',
+      'abc_vpl.txt',
       'o.osis.xml',
       'v.txt',
       'z.xml',
@@ -125,6 +129,36 @@ describe('text modules in modules/ → library.db', () => {
 });
 
 describe('a text module dropped into the browser → a segment', () => {
+  it('has a name of its own beside another of that name; the same file keeps its (1.28.1)', () => {
+    const bytes = fs.readFileSync(path.join(dir, 'modules', 'abc_usfm.zip'));
+    const abbrBeside = (loaded: { id: number; abbr: string }[]) => {
+      const src = new Database(':memory:');
+      const out = new Database(':memory:');
+      try {
+        writeModuleTables(sync(src), parseTextModule(bytes));
+        out.exec(SCHEMA_SQL);
+        out.exec(SEGMENT_NORM_TABLE_SQL);
+        const opts = { fileName: 'abc_usfm.zip', id: 7, notes: true, format: 'usfm', loaded };
+        const { abbr } = convertModule(sync(src), sync(out), opts);
+        const of = (sql: string) => out.prepare(sql).pluck().all();
+        expect(of('SELECT abbr FROM translations')).toEqual([abbr]);
+        expect(of('SELECT DISTINCT source FROM commentaries')).toEqual([abbr]);
+        return abbr;
+      } finally {
+        src.close();
+        out.close();
+      }
+    };
+    expect(abbrBeside([])).toBe('abc');
+    expect(abbrBeside([{ id: 1, abbr: 'abc' }])).toBe('abc USFM');
+    // dropped again: the name it has, whatever the others are called
+    const again = [
+      { id: 1, abbr: 'abc' },
+      { id: 7, abbr: 'abc USFM' },
+    ];
+    expect(abbrBeside(again)).toBe('abc USFM');
+  });
+
   it('has the same rows the builder writes', () => {
     const bytes = fs.readFileSync(path.join(dir, 'modules', 'abc_usfm.zip'));
     const src = new Database(':memory:');

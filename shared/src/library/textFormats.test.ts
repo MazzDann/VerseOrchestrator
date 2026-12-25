@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { BOOKS, bookOfCode, bookOfOsis, bookOfZefania } from './formats/books.js';
 import { guessLanguage, normalizeLanguage } from './formats/language.js';
 import { strongsOf } from './formats/strongs.js';
-import { ModuleError, moduleLabel } from './moduleFormat.js';
+import { distinctAbbr, ModuleError, moduleLabel } from './moduleFormat.js';
 import { detectTextFormat, packUsfm, parseTextModule, type ParsedModule } from './textFormats.js';
 import { profilesOf, PSALMS, versificationMap } from './versification.js';
 
@@ -172,6 +172,41 @@ describe('a text module read (1.25.0-beta.6)', () => {
       parseTextModule(latin('GEN 1:1 \u00cd\u00e0 \u00ef\u00ee\u00f7\u00e0\u00f2\u00ea\u00f3\n'))
         .verses[0].text,
     ).toBe('На початку');
+  });
+
+  it('found in files from elsewhere (1.28.1)', () => {
+    const named = (lines: string) =>
+      parse('x.usfm', `\\id GEN\n${lines}\n\\c 1\n\\p\n\\v 1 Text\n`).books[0];
+    // no abbreviation: the running header is the whole title, the contents have it short
+    expect(
+      named('\\h ПЕРВА КНИГА МОЙСЕЯ\n\\toc1 Перва книга Мойсея\n\\toc2 1 Мойсея'),
+    ).toMatchObject({ short: '1 Мойсея', long: '1 Мойсея' });
+    expect(named('\\h Genesis\n\\toc2 The Book of Genesis')).toMatchObject({
+      short: 'Genesis',
+      long: 'The Book of Genesis',
+    });
+    expect(named('\\h Genesis\n\\toc2 1 Moses\n\\toc3 Gen').short).toBe('Gen');
+    expect(named('\\h Genesis').short).toBe('Genesis');
+    // a paragraph's sign is no word of the verse, in red or not, in any format
+    const usfm = parse(
+      'x.usfm',
+      '\\id GEN\n\\c 1\n\\p\n\\v 1 ¶ One. ¶ Two\n\\v 2 \\wj ¶ \\w Red|strong="G25"\\w*\\wj* end.¶Next\n',
+    );
+    expect(verseOf(usfm, 10, 1, 1)).toBe('One. Two');
+    expect(verseOf(usfm, 10, 1, 2)).toBe('<J>Red<S>25</S></J> end. Next');
+    expect(verseOf(parse('x.txt', 'GEN 1:1 ¶ In the beginning\n'), 10, 1, 1)).toBe(
+      'In the beginning',
+    );
+  });
+
+  it('a translation in two formats: each has a name of its own (1.28.1)', () => {
+    const taken = new Set(['abc']);
+    expect(distinctAbbr('x', taken, 'vpl')).toBe('x');
+    expect(distinctAbbr('abc', taken, 'vpl')).toBe('abc VPL');
+    expect(distinctAbbr('abc', taken)).toBe('abc 2');
+    taken.add('abc VPL').add('abc 2');
+    expect(distinctAbbr('abc', taken, 'vpl')).toBe('abc VPL 2');
+    expect(distinctAbbr('abc', taken, null)).toBe('abc 3');
   });
 
   it('USFM: a long file of unclosed or closed notes is read in a straight line', () => {

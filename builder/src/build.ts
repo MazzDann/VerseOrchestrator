@@ -9,6 +9,7 @@ import {
   strongNumbers,
   strongLangFor,
   cleanAbbr,
+  distinctAbbr,
   moduleLabel,
   dictTopicNorm,
   strongLang,
@@ -121,6 +122,7 @@ function buildOnce(): void {
   db.pragma('busy_timeout = 5000'); // tolerate the server reading concurrently
 
   let translationId = 0;
+  const abbrs = new Set<string>();
   const notBibles: string[] = [];
   let totalVerses = 0;
 
@@ -199,7 +201,11 @@ function buildOnce(): void {
       }
 
       translationId += 1;
-      const abbr = cleanAbbr(moduleLabel(name), mod.info.description);
+      const label = cleanAbbr(moduleLabel(name), mod.info.description);
+      const abbr = distinctAbbr(label, abbrs, mod.format);
+      abbrs.add(abbr);
+      if (abbr !== label)
+        console.warn(`[builder]   ! ${name}: there is a ${label} already — named ${abbr}`);
       const hash = textHash(
         mod.verses.map((v) => ({
           book_number: v.book_number,
